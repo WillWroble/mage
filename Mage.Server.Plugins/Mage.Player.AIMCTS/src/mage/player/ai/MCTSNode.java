@@ -116,7 +116,7 @@ public class MCTSNode {
     public boolean getUseAction() {
         return useAction;
     }
-    public int getAmountAction() {
+    public Integer getAmountAction() {
         return  amountAction;
     }
 

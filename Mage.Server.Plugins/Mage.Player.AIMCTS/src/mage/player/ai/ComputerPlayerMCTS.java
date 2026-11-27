@@ -308,7 +308,11 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
             getPlayerHistory().numSequence.add(min);
             return min;
         }
-        int chosenNum = root.getAmountAction();
+        Integer chosenNum = root.getAmountAction();
+        if (chosenNum == null) {
+            // no searched amount (the policy-only player doesn't search CHOOSE_NUM): use the heuristic AI's amount
+            return super.makeChoiceAmount(min, max, game, source, isManaPay);
+        }
         logger.info(String.format("Choosing num %s", chosenNum + min));
         getPlayerHistory().numSequence.add(chosenNum);
 
