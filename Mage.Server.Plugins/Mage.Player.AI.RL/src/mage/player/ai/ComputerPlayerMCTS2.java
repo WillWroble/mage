@@ -48,7 +48,7 @@ public class ComputerPlayerMCTS2 extends ComputerPlayerMCTS {
     public boolean offlineMode = false;
     public String defaultURL = "http://127.0.0.1:50052";
     public transient RemoteModelEvaluator nn;
-    MCTSNode2 root;
+    protected MCTSNode2 root;
     public boolean allowDuplicates = true;
 
 

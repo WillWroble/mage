@@ -6,7 +6,7 @@
 # Env: MAGE_COMMIT, OUT (launch.py), PAIRS (seat-swapped pairs per Archon, default 32), SHARDS (games at once,
 # default vCPUs / 4), MODEL_REPO (Hugging Face, default ver15) with MODEL_ID and AGENT_VERSION (its name and the
 # agent's hello version for it), DECKS (space-separated pool decks, default all eight), SPELLBENCH_COMMIT
-# (default 27c9009).
+# (default 27c9009), ENTRY (mz or mz-search), OPPONENTS (Archons, default all three), LIFT_CLOCK (1: unrated clock).
 set -ex
 M=/tmp/mage
 C=/workspace/spellbench
@@ -23,7 +23,7 @@ lscpu > $OUT/cpu.txt; free -g > $OUT/mem.txt
 # Python 3.12 with CPU torch (the model server) and Spellbench (host, live validator, the Archons' bot)
 curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null && export PATH=$HOME/.local/bin:$PATH
 uv venv -q --python 3.12 /tmp/venv && . /tmp/venv/bin/activate
-uv pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+if nvidia-smi >/dev/null 2>&1; then uv pip install -q torch; else uv pip install -q torch --index-url https://download.pytorch.org/whl/cpu; fi
 uv pip install -q numpy h5py flask waitress msgpack pyyaml
 git clone -q https://github.com/jackmaiorino/spellbench $SB && git -C $SB checkout -q ${SPELLBENCH_COMMIT:-27c9009}
 uv pip install -q -e $SB
@@ -72,7 +72,7 @@ until curl -sf localhost:50052/healthz; do sleep 2; done
 R=/tmp/run && mkdir -p $R/work
 python $M/Mage.Spellbench/bench/archon.py --spellbench $SB --kernel $K --archons $A --db /tmp/cards/db --work $R/work \
   --out $R --pairs $PAIRS ${DECKS:+--decks $DECKS} ${MODEL_ID:+--model $MODEL_ID} ${AGENT_VERSION:+--version $AGENT_VERSION} \
-  > $R/config.json
+  ${ENTRY:+--entry $ENTRY} ${OPPONENTS:+--opponents $OPPONENTS} ${LIFT_CLOCK:+--lift-clock} > $R/config.json
 cp $R/config.json $OUT/
 (while sleep 60; do grep -h '^{"bot_p0"' $R/run.log > $OUT/games-so-far.jsonl 2>/dev/null || true; done) &
 SPELLBENCH=$SB python $M/Mage.Spellbench/bench/drive.py $R/config.json $R/games.jsonl --shards $SHARDS > $R/run.log 2>&1

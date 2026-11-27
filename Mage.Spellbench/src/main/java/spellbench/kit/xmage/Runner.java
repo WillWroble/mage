@@ -282,7 +282,7 @@ public final class Runner {
         final KitPolicy[] decider = new KitPolicy[1];
         final boolean forcing = req.get("force_semantic") != null;
         spec.viewerFactory = seat -> {
-            decider[0] = new KitPolicy(seat, skill);
+            decider[0] = new KitPolicy(seat, skill, "search".equals(Json.str(bot, "kind")) ? KitContext.mctsIterations : 0);
             return decider[0];
         };
         spec.otherFactory = Puppet::new;

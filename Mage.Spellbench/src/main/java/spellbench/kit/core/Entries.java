@@ -101,11 +101,20 @@ public final class Entries {
                         "combat", "ComputerPlayer one-at-a-time attackers and blockers, each pick by the model's target head",
                         "information", "the opponent's hand is not encoded (its size is)");
                 break;
+            case "mz-search":
+                // the same player searching: PIMC, value only, 300 visits a decision, no clock
+                c = Json.map("name", "magezero-search", "bot", "search", "worlds", 1L, "skill", 6L,
+                        "budgets", Json.map("iterations", 300L), "aggregation", "single world", "search_flagged", true,
+                        "priority", "MageZero's MCTS (PIMC, value only, c_puct 1.0, max_pending 4) on the offered actions; "
+                                + "the most visited",
+                        "combat", "ComputerPlayer one-at-a-time attackers and blockers, each pick searched",
+                        "information", "the opponent's hand is not encoded (its size is); PIMC resamples it");
+                break;
             default:
                 throw new IllegalArgumentException("unknown entry " + entry);
         }
         c.put("policies", commonPolicies());
-        if ("mz".equals(entry)) {
+        if (entry.startsWith("mz")) {
             Map<String, Object> p = Json.obj(c, "policies");
             p.put("dialogs", "targets and yes/no by the model's heads (greedy); other dialogs by ComputerPlayer heuristics");
             p.put("mulligan", "keep (mulligans off, as in training)");

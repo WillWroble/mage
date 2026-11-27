@@ -82,7 +82,7 @@ public final class Continuation {
         transient Object lastTarget;
 
         Continuer(String name, int skill) {
-            super(name, skill);
+            super(name, skill, 0);
         }
 
         private Continuer(final Continuer c) {

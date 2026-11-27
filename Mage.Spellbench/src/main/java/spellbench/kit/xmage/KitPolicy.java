@@ -12,7 +12,9 @@ import mage.constants.RangeOfInfluence;
 import mage.game.Game;
 import mage.game.stack.StackObject;
 import mage.player.ai.ComputerPlayerPolicyOnly;
+import mage.player.ai.MCTSNode;
 import mage.player.ai.MCTSNode2;
+import mage.player.ai.encoder.ActionEncoder;
 import mage.player.ai.RemoteModelEvaluator;
 import mage.player.ai.encoder.StateEncoder;
 import mage.target.Target;
@@ -33,7 +35,8 @@ import java.util.UUID;
 /**
  * MageZero's policy-only player on a kit world. Every decision is {@link ComputerPlayerPolicyOnly}'s own, configured
  * as the data generator configures an {@code on_policy} player (no noise, no mulligans, the opponent's hand not
- * encoded). This class only adapts it to the kit: the world it starts on is its last-priority snapshot, its
+ * encoded). With a search budget it searches instead, as the generator's {@code mcts} player: PIMC, value only (priors
+ * off), {@code c_puct} 1.0, {@code max_pending} 4, the budget's visits at every decision, the most visited child. This class only adapts it to the kit: the world it starts on is its last-priority snapshot, its
  * priority choice is limited to the actions the decision offers, and what it chooses is recorded for the kit's plan.
  */
 public class KitPolicy extends ComputerPlayerPolicyOnly {
@@ -79,7 +82,7 @@ public class KitPolicy extends ComputerPlayerPolicyOnly {
     /** The next scored root is the priority decision's: keep only the offered actions. */
     private transient boolean restrictRoot;
 
-    public KitPolicy(String name, int skill) {
+    public KitPolicy(String name, int skill, int searchBudget) {
         super(name, RangeOfInfluence.ALL, skill);
         // config.yml's on_policy player: the priority, target and yes/no heads on, no noise, no mulligans
         noPolicyPriority = false;
@@ -87,6 +90,17 @@ public class KitPolicy extends ComputerPlayerPolicyOnly {
         noPolicyUse = false;
         noNoise = true;
         allowMulligans = false;
+        this.searchBudget = searchBudget;
+        if (searchBudget > 0) {
+            // config.yml's mcts player: value-only PIMC search, no clock (the bank is lifted for this entry)
+            noPolicyPriority = true;
+            noPolicyTarget = true;
+            noPolicyUse = true;
+            pimc = true;
+            c_puct = 1.0;
+            maxPending = 4;
+            searchTimeout = 300;
+        }
     }
 
     protected KitPolicy(final KitPolicy p) {
@@ -181,13 +195,35 @@ public class KitPolicy extends ComputerPlayerPolicyOnly {
         out.answers = answers;
     }
 
+    /** The policy's root; with a search budget, searched from that root (restricted first, so only offered actions are searched). */
+    @Override
+    protected MCTSNode2 getNextAction(Game game, ActionEncoder.ActionType actionType) {
+        MCTSNode2 node = super.getNextAction(game, actionType);
+        if (searchBudget <= 0 || node == null || node.isTerminal()) {
+            return node;
+        }
+        restrict(node, game);
+        root = node;
+        root.emancipate();
+        applyMCTS(game, actionType);
+        return node;
+    }
+
     @Override
     public UUID bestAction(MCTSNode2 node, Game game) {
-        if (restrictRoot) {
+        restrict(node, game);
+        if (searchBudget > 0 && node != null && node.getVisits() > 0) {
+            MCTSNode best = node.bestChild(game);
+            return best == null ? null : best.getActionId(game);
+        }
+        return super.bestAction(node, game);
+    }
+
+    private void restrict(MCTSNode2 node, Game game) {
+        if (restrictRoot && node != null) {
             restrictRoot = false;
             node.getChildren().removeIf(child -> !offered(child.getActionId(game), game));
         }
-        return super.bestAction(node, game);
     }
 
     /** An action is offered when its v2 semantic is one of the decision's candidates; pass always is. */

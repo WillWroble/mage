@@ -44,12 +44,17 @@ def main():
                    help="the agent's hello version for --model (the mz entry's digest includes the model name)")
     p.add_argument("--decks", nargs="*", help="only these pool decks (default: the board's eight)")
     p.add_argument("--agent", default=str(pathlib.Path(__file__).resolve().parent.parent / "scripts/agent.sh"))
+    p.add_argument("--entry", default="mz", help="the agent's entry: mz (policy only) or mz-search")
+    p.add_argument("--opponents", nargs="*", help="only these Archons (default: all three)")
+    p.add_argument("--lift-clock", action="store_true", help="a 4 h bank and 10 min a decision (unrated: search)")
     a = p.parse_args()
     py, sb, k = sys.executable, a.spellbench, a.kernel
-    bots = [{"name": "magezero-policy", "version": a.version, "type": "subprocess",
+    me = "magezero-search" if a.entry == "mz-search" else "magezero-policy"
+    bots = [{"name": me, "version": a.version, "type": "subprocess",
              "command": ["bash", a.agent, "--db", str(a.db), "--work", str(a.work), "--model", a.model,
-                         "--log-dir", str(a.out / "logs")]}]
-    for name, repo, side, state in ARCHONS:
+                         "--entry", a.entry, "--log-dir", str(a.out / "logs")]}]
+    archons = [x for x in ARCHONS if not a.opponents or x[0] in a.opponents]
+    for name, repo, side, state in archons:
         bots.append({"name": name, "version": "pauper-v2.0.0", "type": "subprocess",
                      "command": [py, f"{sb}/integrations/mtg_kernel/kernel_flat_bot.py", "--scorer",
                                  f"{k}/target/release/spellbench_scorer_v1", "--config",
@@ -63,8 +68,11 @@ def main():
                                      "--catalog", f"{k}/pauper-v2-catalog.json",
                                      "--source-revision", KERNEL_COMMIT, "--known-cards"]},
               "extensions": bench["extensions"], "native_id_audits": bench["native_id_audits"],
-              "bots": bots, "matchups": [["magezero-policy", name] for name, *_ in ARCHONS],
+              "bots": bots, "matchups": [[me, name] for name, *_ in archons],
               "pairs_per_matchup": a.pairs, "stats_seed": bench["stats_seed"], "time_control": bench["time_control"]}
+    if a.lift_clock:
+        config["time_control"] = {**bench["time_control"], "startup_ms": 300_000, "game_start_ms": 300_000,
+                                  "bank_ms": 14_400_000, "max_decision_ms": 600_000}
     (a.out / "logs").mkdir(parents=True, exist_ok=True)
     json.dump(config, sys.stdout, indent=1)
 
