@@ -44,12 +44,12 @@ def main():
                    help="the agent's hello version for --model (the mz entry's digest includes the model name)")
     p.add_argument("--decks", nargs="*", help="only these pool decks (default: the board's eight)")
     p.add_argument("--agent", default=str(pathlib.Path(__file__).resolve().parent.parent / "scripts/agent.sh"))
-    p.add_argument("--entry", default="mz", help="the agent's entry: mz (policy only) or mz-search")
+    p.add_argument("--entry", default="mz", help="the agent's entry: mz (policy only), mz-search or mz-search-priors")
     p.add_argument("--opponents", nargs="*", help="only these Archons (default: all three)")
     p.add_argument("--lift-clock", action="store_true", help="a 4 h bank and 10 min a decision (unrated: search)")
     a = p.parse_args()
     py, sb, k = sys.executable, a.spellbench, a.kernel
-    me = "magezero-search" if a.entry == "mz-search" else "magezero-policy"
+    me = {"mz-search": "magezero-search", "mz-search-priors": "magezero-search-priors"}.get(a.entry, "magezero-policy")
     bots = [{"name": me, "version": a.version, "type": "subprocess",
              "command": ["bash", a.agent, "--db", str(a.db), "--work", str(a.work), "--model", a.model,
                          "--entry", a.entry, "--log-dir", str(a.out / "logs")]}]

@@ -110,6 +110,14 @@ public final class Entries {
                         "combat", "ComputerPlayer one-at-a-time attackers and blockers, each pick searched",
                         "information", "the opponent's hand is not encoded (its size is); PIMC resamples it");
                 break;
+            case "mz-search-priors":
+                // the same search guided by the policy: the priority, target and yes/no priors on
+                c = frozen("mz-search");
+                c.put("name", "magezero-search-priors");
+                c.put("bot", "search_priors");
+                c.put("priority", "MageZero's MCTS (PIMC, priority/target/binary priors, prior temperature 1.5, c_puct 1.0, "
+                        + "max_pending 4) on the offered actions; the most visited");
+                return c;
             default:
                 throw new IllegalArgumentException("unknown entry " + entry);
         }

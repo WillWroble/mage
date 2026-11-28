@@ -6,7 +6,8 @@
 # Env: MAGE_COMMIT, OUT (launch.py), PAIRS (seat-swapped pairs per Archon, default 32), SHARDS (games at once,
 # default vCPUs / 4), MODEL_REPO (Hugging Face, default ver15) with MODEL_ID and AGENT_VERSION (its name and the
 # agent's hello version for it), DECKS (space-separated pool decks, default all eight), SPELLBENCH_COMMIT
-# (default 27c9009), ENTRY (mz or mz-search), OPPONENTS (Archons, default all three), LIFT_CLOCK (1: unrated clock).
+# (default 27c9009), MODEL_PATH (a model.pt.gz on the volume, instead of MODEL_REPO), ENTRY (mz, mz-search or
+# mz-search-priors), OPPONENTS (Archons, default all three), LIFT_CLOCK (1: unrated clock).
 set -ex
 M=/tmp/mage
 C=/workspace/spellbench
@@ -52,7 +53,8 @@ for r in archon-1-pauper archon-2-pauper archon-3-pauper; do
   (cd $A/$r && sha256sum -c SHA256SUMS)
 done
 MODEL=/tmp/model && mkdir -p $MODEL
-curl -sSL -o $MODEL/model.pt.gz https://huggingface.co/${MODEL_REPO:-inkling616/MZ-Pauper-Faeries-v15}/resolve/main/model.pt.gz
+if [ -n "${MODEL_PATH:-}" ]; then cp $MODEL_PATH $MODEL/model.pt.gz  # a checkpoint on the volume
+else curl -sSL -o $MODEL/model.pt.gz https://huggingface.co/${MODEL_REPO:-inkling616/MZ-Pauper-Faeries-v15}/resolve/main/model.pt.gz; fi
 sha256sum $MODEL/model.pt.gz | tee $OUT/model.sha256
 
 # the agent at $MAGE_COMMIT, once per commit, and this pod's own card database template
