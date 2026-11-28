@@ -200,3 +200,29 @@ All 128 games natural, no violations; mean game 472 s. Policy-only P1 on the sam
 A local replay with root logging (Burn, 2 games) found the value head nearly flat: median spread between the best and
 worst root child 0.105, PASS chosen at 22 of 52 main-phase decisions (10 within 0.02 of an action), and duplicate cards
 splitting visits (merging identical actions would change 4 of 52 choices).
+
+## mz-search-priors (P2-2, PIMC search with priors, 300 visits, duplicates pruned) vs g115, mirrors (2026-11-28)
+
+- Agent: `spell-bench-kit-search` `d7fde048`, entry `mz-search-priors` (`magezero-search-priors 0.3.0+9e69a9c5304f`):
+  mz-search with the priority, target and yes/no priors on (prior temperature 1.5) and duplicate states pruned
+  (`prune_duplicate_states: true`). Model P2-2 (`/workspace/runs/pauper-P2-2v2-gnn/P2-2/model-e6-s60000.pt.gz`), served
+  by MageZero `graph-encoder-test` on an RTX 4090. Clock lifted: unrated.
+- Command: `python3 Mage.Spellbench/bench/launch.py --name sb-search-priors-p22-g115b --gpu --hours 4 --env PAIRS=64
+  SHARDS=8 ENTRY=mz-search-priors OPPONENTS=g115 LIFT_CLOCK=1
+  MODEL_PATH=/workspace/runs/pauper-P2-2v2-gnn/P2-2/model-e6-s60000.pt.gz MODEL_ID=MZ-Pauper-P2-2
+  AGENT_VERSION=0.3.0+9e69a9c5304f`. About 4.1 h, about $3.70.
+
+| deck | MageZero wins |
+|---|---|
+| Affinity | 9/16 |
+| Burn | 4/16 |
+| CawGates | 13/16 |
+| Elves | 4/16 |
+| Faeries | 5/16 |
+| Rally | 3/16 |
+| Spy | 5/16 |
+| Wildfire | 7/16 |
+| **total** | **50/128 (39.1%)** |
+
+All 128 games natural, no violations; mean game 538 s. Against the P1 run above (34.4%: priors off, no pruning) the
+model, the priors and the pruning all differ, so the +4.7 points (within the ±4.2 noise of each run) can't be split.
