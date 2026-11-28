@@ -173,3 +173,30 @@ priority, 4,618 combat, 1,160 dialogs, the rest plans and singles), 673 kit fall
 candidates, which the kit has no dialog for and answers with candidate 0; 86 `order_pick`; 36 `optional_cost`), 0
 runner errors, no decision over half its clock. The implied Elo is one matchup against each opponent's
 all-deck rating, so it is an indication, not a board rating.
+
+## mz-search (P1, PIMC search, 300 visits) vs g115, mirrors (2026-11-27)
+
+- Agent: `spell-bench-kit-search` `e8ad0b3d`, entry `mz-search` (`magezero-search 0.3.0+9ff9a945cda9`): the pre-lockstep
+  kit agent with `KitPolicy` searching every decision from its offered-actions root, MageZero's MCTS, PIMC, value only
+  (priors off), `c_puct` 1.0, `max_pending` 4, 300 visits, the most visited child. Model `MZ-Pauper-P1` on an RTX 4090.
+- Clock lifted (4 h bank, 10 min a decision): unrated. Engine mtg-kernel `92ec2393`, Spellbench `27c9009`.
+- Command: `python3 Mage.Spellbench/bench/launch.py --name sb-search-g115 --gpu --hours 4 --env PAIRS=64 SHARDS=8
+  ENTRY=mz-search OPPONENTS=g115 LIFT_CLOCK=1 MODEL_REPO=inkling616/MZ-Pauper-P1 MODEL_ID=MZ-Pauper-P1
+  AGENT_VERSION=0.3.0+9ff9a945cda9`. About 2.8 h, about $2.50.
+
+| deck | MageZero wins |
+|---|---|
+| Affinity | 5/16 |
+| Burn | 2/16 |
+| CawGates | 15/16 |
+| Elves | 3/16 |
+| Faeries | 5/16 |
+| Rally | 3/16 |
+| Spy | 5/16 |
+| Wildfire | 6/16 |
+| **total** | **44/128 (34.4%)** |
+
+All 128 games natural, no violations; mean game 472 s. Policy-only P1 on the same agent scored 30–38% against g115.
+A local replay with root logging (Burn, 2 games) found the value head nearly flat: median spread between the best and
+worst root child 0.105, PASS chosen at 22 of 52 main-phase decisions (10 within 0.02 of an action), and duplicate cards
+splitting visits (merging identical actions would change 4 of 52 choices).
