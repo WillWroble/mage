@@ -105,8 +105,8 @@ public final class Entries {
                 // the same player searching: PIMC, value only, 300 visits a decision, no clock
                 c = Json.map("name", "magezero-search", "bot", "search", "worlds", 1L, "skill", 6L,
                         "budgets", Json.map("iterations", 300L), "aggregation", "single world", "search_flagged", true,
-                        "priority", "MageZero's MCTS (PIMC, value only, c_puct 1.0, max_pending 4) on the offered actions; "
-                                + "the most visited",
+                        "priority", "MageZero's MCTS (PIMC, value only, duplicate states pruned, c_puct 1.0, "
+                                + "max_pending 4) on the offered actions; the most visited",
                         "combat", "ComputerPlayer one-at-a-time attackers and blockers, each pick searched",
                         "information", "the opponent's hand is not encoded (its size is); PIMC resamples it");
                 break;
@@ -115,8 +115,8 @@ public final class Entries {
                 c = frozen("mz-search");
                 c.put("name", "magezero-search-priors");
                 c.put("bot", "search_priors");
-                c.put("priority", "MageZero's MCTS (PIMC, priority/target/binary priors, prior temperature 1.5, c_puct 1.0, "
-                        + "max_pending 4) on the offered actions; the most visited");
+                c.put("priority", "MageZero's MCTS (PIMC, priority/target/binary priors, prior temperature 1.5, "
+                        + "duplicate states pruned, c_puct 1.0, max_pending 4) on the offered actions; the most visited");
                 return c;
             default:
                 throw new IllegalArgumentException("unknown entry " + entry);

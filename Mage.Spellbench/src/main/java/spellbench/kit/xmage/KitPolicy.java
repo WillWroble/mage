@@ -36,8 +36,8 @@ import java.util.UUID;
  * MageZero's policy-only player on a kit world. Every decision is {@link ComputerPlayerPolicyOnly}'s own, configured
  * as the data generator configures an {@code on_policy} player (no noise, no mulligans, the opponent's hand not
  * encoded). With a search budget it searches instead, as the generator's {@code mcts} player: PIMC, value only (priors
- * off) unless {@code priors}, {@code c_puct} 1.0, {@code max_pending} 4, the budget's visits at every decision, the most
- * visited child. This class only adapts it to the kit: the world it starts on is its last-priority snapshot, its
+ * off) unless {@code priors}, duplicate states pruned, {@code c_puct} 1.0, {@code max_pending} 4, the budget's visits at
+ * every decision, the most visited child. This class only adapts it to the kit: the world it starts on is its last-priority snapshot, its
  * priority choice is limited to the actions the decision offers, and what it chooses is recorded for the kit's plan.
  */
 public class KitPolicy extends ComputerPlayerPolicyOnly {
@@ -98,6 +98,7 @@ public class KitPolicy extends ComputerPlayerPolicyOnly {
             noPolicyTarget = !priors;
             noPolicyUse = !priors;
             pimc = true;
+            allowDuplicates = false; // prune_duplicate_states: true
             c_puct = 1.0;
             maxPending = 4;
             searchTimeout = 300;
