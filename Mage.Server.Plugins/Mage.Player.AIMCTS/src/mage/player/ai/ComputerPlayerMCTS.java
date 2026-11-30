@@ -276,10 +276,6 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
             return false;
         }
         String chosen = root.getChoiceAction();
-        if (chosen == null) {
-            // no searched choice (the policy-only player doesn't search MAKE_CHOICE): use the heuristic AI's choice
-            return super.choose(outcome, choice, game);
-        }
         logger.info(String.format("Choosing %s", chosen));
         getPlayerHistory().choiceSequence.add(chosen);
         if(!choice.getKeyChoices().isEmpty()) {
