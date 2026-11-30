@@ -16,7 +16,6 @@ import mage.players.PlayerScript;
 import mage.util.RandomUtil;
 import mage.util.RateLimitedLogger;
 import org.apache.log4j.Logger;
-import java.util.Random;
 
 import org.apache.commons.math3.distribution.GammaDistribution;
 import org.apache.commons.math3.random.JDKRandomGenerator;
@@ -47,7 +46,6 @@ public class MCTSNode {
     private int visits = 0;
     private volatile int virtualVisits = 0;
     private int depth = 1;
-    private long dirichletSeed = 0;
     private double prior = 1;
     private double score = 0;
 
@@ -403,8 +401,28 @@ public class MCTSNode {
         }
         return found;
     }
-    public void randomizeNoiseSeed() {
-        dirichletSeed = RandomUtil.nextInt();
+    /**
+     * Mixes Dirichlet noise into this node's children's priors: prior = (1 - eps) * prior + eps * Dir(alpha).
+     * Call once per search on the root, after its evaluation (and so its priors) is final.
+     */
+    public synchronized void applyDirichletNoise() {
+        int K = children.size();
+        if (K < 2) {
+            return;
+        }
+        double eps = basePlayer.dirichletNoiseEps;
+        JDKRandomGenerator rg = new JDKRandomGenerator();
+        rg.setSeed(RandomUtil.nextInt());
+        GammaDistribution gd = new GammaDistribution(rg, ComputerPlayerMCTS.DIRICHLET_NOISE_ALPHA, 1.0);
+        double[] dir = new double[K];
+        double sum = 0;
+        for (int i = 0; i < K; i++) {
+            dir[i] = gd.sample();
+            sum += dir[i];
+        }
+        for (int i = 0; i < K; i++) {
+            children.get(i).prior = (1 - eps) * children.get(i).prior + eps * dir[i] / sum;
+        }
     }
     public MCTSNode select(UUID targetPlayerId) {
         if(children.isEmpty()) {
@@ -542,33 +560,6 @@ public class MCTSNode {
                     node.prior += basePlayer.priorBonus;
                 }
             }
-
-            long seed = this.dirichletSeed;
-            if (seed != 0) {
-                logger.warn("using dirichlet seed: " + seed);
-                double alpha = ComputerPlayerMCTS.DIRICHLET_NOISE_ALPHA;
-                double eps = basePlayer.dirichletNoiseEps;
-                int K = children.size();
-                double[] dir = new double[K];
-                double sum = 0;
-
-                JDKRandomGenerator rg = new JDKRandomGenerator();
-                rg.setSeed(seed);
-
-                GammaDistribution gd = new GammaDistribution(rg, alpha, 1.0);
-
-                for (int i = 0; i < K; i++) {
-                    dir[i] = gd.sample();
-                    sum += dir[i];
-                }
-                for (int i = 0; i < K; i++) {
-                    dir[i] /= sum;
-                    children.get(i).prior = (1 - eps) * children.get(i).prior + eps * dir[i];
-                }
-
-                // 4) mark done
-                dirichletSeed = 0;
-            }
         }
     }
     public void backpropagate(double result) {
@@ -633,57 +624,15 @@ public class MCTSNode {
         if(!children.isEmpty() && !myPlayer.allMana) {
             logger.info(sb.toString());
         }
-        //derive temp from value
-        double temperature = basePlayer.selectionTemperature;
-
-        //normal selection
-        if (dirichletSeed==0 || temperature < 0.01) {
-            MCTSNode best = null;
-            double bestCount = 0;
-            for (MCTSNode node : children) {
-                if (node.getVisits() > bestCount) {
-                    best = node;
-                    bestCount = node.getVisits();
-                }
-            }
-            return best;
-        }
-
-        //temp-based sampling selection
-        List<Double> logProbs = new ArrayList<>();
-        double maxLogProb = Double.NEGATIVE_INFINITY;
+        MCTSNode best = null;
+        double bestCount = 0;
         for (MCTSNode node : children) {
-            double logProb = Math.log(node.getVisits()) / temperature;
-            logProbs.add(logProb);
-            if (logProb > maxLogProb) {
-                maxLogProb = logProb;
+            if (node.getVisits() > bestCount) {
+                best = node;
+                bestCount = node.getVisits();
             }
         }
-        if(maxLogProb == Double.NEGATIVE_INFINITY) {
-            return null;
-        }
-        List<Double> probabilities = new ArrayList<>();
-        double distributionSum = 0.0;
-        for (double logProb : logProbs) {
-            double probability = Math.exp(logProb - maxLogProb);
-            probabilities.add(probability);
-            distributionSum += probability;
-        }
-
-        for (int i = 0; i < probabilities.size(); i++) {
-            probabilities.set(i, probabilities.get(i) / distributionSum);
-        }
-
-        double randomValue = new Random().nextDouble();
-        double cumulativeProbability = 0.0;
-        for (int i = 0; i < children.size(); i++) {
-            cumulativeProbability += probabilities.get(i);
-            if (randomValue <= cumulativeProbability) {
-                return children.get(i);
-            }
-        }
-
-        return null;
+        return best;
     }
 
     public void emancipate() {

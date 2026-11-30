@@ -46,7 +46,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
     //dirichlet noise is applied once to the priors of the root node; this represents how much of those priors should be noise
     public double dirichletNoiseEps = MCTSDefaults.CURRENT.dirichletNoiseEps;
     public double selectionTemperature = MCTSDefaults.CURRENT.selectionTemperature;
-    public static double DIRICHLET_NOISE_ALPHA = 0.03;
+    public static double DIRICHLET_NOISE_ALPHA = 0.3;
     //how confident to be in network policy priors
     public double priorTemp = MCTSDefaults.CURRENT.priorTemp; //probability exponent (Higher = more confident)
     public double priorBonus = MCTSDefaults.CURRENT.priorBonus; //minimum exploration budget (Higher = more stable)

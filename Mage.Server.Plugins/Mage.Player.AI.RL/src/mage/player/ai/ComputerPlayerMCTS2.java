@@ -150,8 +150,11 @@ public class ComputerPlayerMCTS2 extends ComputerPlayerMCTS {
 
         double totalThinkTimeThisMove = 0;
 
-        // Apply dirichlet noise once at the start of the search for this turn
-        if(!noNoise) root.randomizeNoiseSeed();
+        // Dirichlet noise on the root's priors, once per search (fresh or reused root), once its priors are final
+        if(!noNoise) {
+            root.awaitEvaluation();
+            root.applyDirichletNoise();
+        }
 
         long startTime = System.nanoTime();
         long endTime = (long) (startTime + (searchTimeout * 1_000_000_000L));
