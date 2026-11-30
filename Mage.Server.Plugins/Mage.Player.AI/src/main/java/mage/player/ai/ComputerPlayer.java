@@ -879,6 +879,24 @@ public class ComputerPlayer extends PlayerImpl {
     }
     public boolean chooseHelper(Outcome outcome, Choice choice, Game game) {
         //TODO: improve this
+        if (!choice.getKeyChoices().isEmpty()) {
+            String chosenKey = choice.getKeyChoices().keySet().stream().min(Comparator.naturalOrder()).orElse("");
+            choice.setChoiceByKey(chosenKey);
+            return true;
+        } else if (!choice.getChoices().isEmpty()) {
+            String chosen = choice.getChoices().stream().min(Comparator.naturalOrder()).orElse("");
+            choice.setChoice(chosen);
+            return true;
+        }
+
+        // choose creature type
+        // TODO: WTF?! Creature types dialog text can changes, need to replace that code
+        if (choice.getMessage() != null && (choice.getMessage().equals("Choose creature type") || choice.getMessage().equals("Choose a creature type"))) {
+            if (chooseCreatureType(outcome, choice, game)) {
+                return true;
+            }
+        }
+
         // choose the correct color to pay a spell (use last unpaid ability for color hint)
         ManaCost unpaid = null;
         if (!lastUnpaidMana.isEmpty()) {
@@ -907,24 +925,6 @@ public class ComputerPlayer extends PlayerImpl {
             }
             if (unpaid.getMana().getColorless() > 0 && choice.getChoices().contains("Colorless")) {
                 choice.setChoice("Colorless");
-                return true;
-            }
-        }
-
-        if (!choice.getKeyChoices().isEmpty()) {
-            String chosenKey = choice.getKeyChoices().keySet().stream().min(Comparator.naturalOrder()).orElse("");
-            choice.setChoiceByKey(chosenKey);
-            return true;
-        } else if (!choice.getChoices().isEmpty()) {
-            String chosen = choice.getChoices().stream().min(Comparator.naturalOrder()).orElse("");
-            choice.setChoice(chosen);
-            return true;
-        }
-
-        // choose creature type
-        // TODO: WTF?! Creature types dialog text can changes, need to replace that code
-        if (choice.getMessage() != null && (choice.getMessage().equals("Choose creature type") || choice.getMessage().equals("Choose a creature type"))) {
-            if (chooseCreatureType(outcome, choice, game)) {
                 return true;
             }
         }
