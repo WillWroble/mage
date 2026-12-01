@@ -10,10 +10,11 @@ public class MCTSDefaults {
     public double priorTemp = 1.5;
     public double priorBonus = 0.1;
 
-    public boolean noNoise = true;
     public boolean pimc = false;
-    public double dirichletNoiseEps = 0;
-    public double selectionTemperature = 0;
+    public double dirichletEps = 0;
+    public double dirichletAlpha = 0.3;
+    public boolean sampleMoves = false;
+    public double selectionTemperature = 1;
     public double c_puct = 1;
 
     public boolean noPolicyPriority = true;

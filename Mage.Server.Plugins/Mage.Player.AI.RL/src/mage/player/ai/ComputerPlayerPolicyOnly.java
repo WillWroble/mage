@@ -70,7 +70,7 @@ public class ComputerPlayerPolicyOnly extends ComputerPlayerMCTS2 {
                 maxLogit = policy.get(id);
             }
         }
-        if(noNoise) {
+        if(!sampleMoves) {
             return maxAction;
         }
 
@@ -86,10 +86,10 @@ public class ComputerPlayerPolicyOnly extends ComputerPlayerMCTS2 {
             double norm = normalizedPolicy.get(id)/sumExp;
             normalizedPolicy.put(id, norm);
         }
-        if (!noNoise) {
+        if (dirichletEps > 0) {
             long seed = ThreadLocalRandom.current().nextLong();
-            double alpha = ComputerPlayerMCTS.DIRICHLET_NOISE_ALPHA;
-            double eps = dirichletNoiseEps;
+            double alpha = dirichletAlpha;
+            double eps = dirichletEps;
             int K = normalizedPolicy.size();
             double[] dir = new double[K];
             double sum = 0;

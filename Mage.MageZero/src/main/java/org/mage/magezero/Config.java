@@ -57,6 +57,7 @@ public class Config {
         public String outputFile;
         public final PriorsConfig priors;
         public final NoiseConfig noise;
+        public final SelectionConfig selection;
         public final MctsConfig mcts;
         public final GameplayConfig gameplay;
         public final HiddenInfoConfig hiddenInfo;
@@ -68,6 +69,7 @@ public class Config {
             this.outputFile = (String) raw.getOrDefault("output_file", "");
             this.priors = new PriorsConfig((Map<String, Object>) raw.getOrDefault("priors", Collections.emptyMap()));
             this.noise = new NoiseConfig((Map<String, Object>) raw.getOrDefault("noise", Collections.emptyMap()));
+            this.selection = new SelectionConfig((Map<String, Object>) raw.getOrDefault("selection", Collections.emptyMap()));
             this.mcts = new MctsConfig((Map<String, Object>) raw.getOrDefault("mcts", Collections.emptyMap()));
             this.gameplay = new GameplayConfig((Map<String, Object>) raw.getOrDefault("gameplay", Collections.emptyMap()));
             this.hiddenInfo = new HiddenInfoConfig((Map<String, Object>) raw.getOrDefault("hiddenInfo", Collections.emptyMap()));
@@ -93,15 +95,30 @@ public class Config {
         }
     }
 
+    /** Dirichlet noise on the root's priors, once per search; dirichlet_eps 0 = none. */
     public static class NoiseConfig {
-        public final boolean enabled;
-        public final double dirichletNoise;
-        public final double selectionTemperature;
+        public final double dirichletEps;
+        public final double dirichletAlpha;
 
         public NoiseConfig(Map<String, Object> raw) {
-            this.enabled = (boolean) raw.getOrDefault("enabled", false);
-            this.dirichletNoise = ((Number) raw.getOrDefault("dirichlet_noise", 0.15)).doubleValue();
-            this.selectionTemperature = ((Number) raw.getOrDefault("selection_temperature", 2.0)).doubleValue();
+            for (String old : new String[]{"enabled", "dirichlet_noise", "selection_temperature"}) {
+                if (raw.containsKey(old)) {  // the keys before dirichlet_eps / dirichlet_alpha and selection:
+                    throw new IllegalArgumentException("noise." + old + " is no longer read: use noise.dirichlet_eps / noise.dirichlet_alpha and selection.sample / selection.temperature");
+                }
+            }
+            this.dirichletEps = ((Number) raw.getOrDefault("dirichlet_eps", 0.0)).doubleValue();
+            this.dirichletAlpha = ((Number) raw.getOrDefault("dirichlet_alpha", 0.3)).doubleValue();
+        }
+    }
+
+    /** Move choice: the most-visited move, or (sample) one sampled with probability proportional to visits^(1/temperature). */
+    public static class SelectionConfig {
+        public final boolean sample;
+        public final double temperature;
+
+        public SelectionConfig(Map<String, Object> raw) {
+            this.sample = (boolean) raw.getOrDefault("sample", false);
+            this.temperature = ((Number) raw.getOrDefault("temperature", 1.0)).doubleValue();
         }
     }
 

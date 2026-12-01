@@ -410,10 +410,10 @@ public class MCTSNode {
         if (K < 2) {
             return;
         }
-        double eps = basePlayer.dirichletNoiseEps;
+        double eps = basePlayer.dirichletEps;
         JDKRandomGenerator rg = new JDKRandomGenerator();
         rg.setSeed(RandomUtil.nextInt());
-        GammaDistribution gd = new GammaDistribution(rg, ComputerPlayerMCTS.DIRICHLET_NOISE_ALPHA, 1.0);
+        GammaDistribution gd = new GammaDistribution(rg, basePlayer.dirichletAlpha, 1.0);
         double[] dir = new double[K];
         double sum = 0;
         for (int i = 0; i < K; i++) {
@@ -623,6 +623,21 @@ public class MCTSNode {
         }
         if(!children.isEmpty() && !myPlayer.allMana) {
             logger.info(sb.toString());
+        }
+        if (basePlayer.sampleMoves) {  // probability proportional to visits^(1/T)
+            double[] weights = new double[children.size()];
+            double total = 0;
+            for (int i = 0; i < children.size(); i++) {
+                weights[i] = Math.pow(children.get(i).getVisits(), 1.0 / basePlayer.selectionTemperature);
+                total += weights[i];
+            }
+            double r = RandomUtil.nextDouble() * total;
+            for (int i = 0; i < children.size(); i++) {
+                r -= weights[i];
+                if (r < 0 && weights[i] > 0) {
+                    return children.get(i);
+                }
+            }
         }
         MCTSNode best = null;
         double bestCount = 0;

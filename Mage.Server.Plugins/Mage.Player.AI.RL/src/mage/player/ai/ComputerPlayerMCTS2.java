@@ -151,7 +151,7 @@ public class ComputerPlayerMCTS2 extends ComputerPlayerMCTS {
         double totalThinkTimeThisMove = 0;
 
         // Dirichlet noise on the root's priors, once per search (fresh or reused root), once its priors are final
-        if(!noNoise) {
+        if(dirichletEps > 0) {
             root.awaitEvaluation();
             root.applyDirichletNoise();
         }

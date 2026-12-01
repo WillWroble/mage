@@ -37,16 +37,17 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
     public transient StateEncoder stateEncoder = null;
 
     //these flags should be set through fields in ParallelDataGenerator.java
-    public boolean noNoise = MCTSDefaults.CURRENT.noNoise;
     public boolean noPolicyPriority = MCTSDefaults.CURRENT.noPolicyPriority;
     public boolean noPolicyTarget = MCTSDefaults.CURRENT.noPolicyTarget;
     public boolean noPolicyUse = MCTSDefaults.CURRENT.noPolicyUse;
     public boolean noPolicyOpponent = MCTSDefaults.CURRENT.noPolicyOpponent;
 
-    //dirichlet noise is applied once to the priors of the root node; this represents how much of those priors should be noise
-    public double dirichletNoiseEps = MCTSDefaults.CURRENT.dirichletNoiseEps;
+    //Dirichlet noise, mixed into the root's priors once per search: prior = (1 - eps) * prior + eps * Dir(alpha); eps 0 = none
+    public double dirichletEps = MCTSDefaults.CURRENT.dirichletEps;
+    public double dirichletAlpha = MCTSDefaults.CURRENT.dirichletAlpha;
+    //move choice: the most-visited child, or (sampleMoves) a child sampled with probability proportional to visits^(1/T)
+    public boolean sampleMoves = MCTSDefaults.CURRENT.sampleMoves;
     public double selectionTemperature = MCTSDefaults.CURRENT.selectionTemperature;
-    public static double DIRICHLET_NOISE_ALPHA = 0.3;
     //how confident to be in network policy priors
     public double priorTemp = MCTSDefaults.CURRENT.priorTemp; //probability exponent (Higher = more confident)
     public double priorBonus = MCTSDefaults.CURRENT.priorBonus; //minimum exploration budget (Higher = more stable)
@@ -82,7 +83,6 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         super(player);
         this.searchTimeout = player.searchTimeout;
         this.searchBudget = player.searchBudget;
-        this.noNoise = player.noNoise;
         this.noPolicyPriority = player.noPolicyPriority;
         this.noPolicyTarget = player.noPolicyTarget;
         this.noPolicyUse = player.noPolicyUse;
