@@ -8,7 +8,7 @@ public class MCTSDefaults {
     public double backpropDiscount = 0.99;
 
     public double priorTemp = 1.5;
-    public double priorBonus = 0;
+    public double priorBonus = 0.1;
 
     public boolean pimc = false;
     public double dirichletEps = 0;

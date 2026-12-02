@@ -90,7 +90,7 @@ public class Config {
             this.binary = (boolean) raw.getOrDefault("binary", false);
             this.opponent = (boolean) raw.getOrDefault("opponent", false);
             this.priorTemperature = ((Number) raw.getOrDefault("prior_temperature", 1.5)).doubleValue();
-            this.priorBonus = ((Number) raw.getOrDefault("prior_bonus", 0.0)).doubleValue();
+            this.priorBonus = ((Number) raw.getOrDefault("prior_bonus", 0.1)).doubleValue();
 
         }
     }
