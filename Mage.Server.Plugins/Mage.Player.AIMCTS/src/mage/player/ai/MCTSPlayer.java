@@ -1,5 +1,6 @@
 package mage.player.ai;
 
+import mage.MageItem;
 import mage.abilities.*;
 import mage.abilities.common.PassAbility;
 import mage.abilities.costs.mana.ManaCost;
@@ -241,11 +242,13 @@ public class MCTSPlayer extends ComputerPlayer {
         sb.append(":Choose a target:").append(target.getTargetName());
         decisionText = sb.toString();
         actionType = ActionEncoder.ActionType.CHOOSE_TARGET;
-        freezeState(game, fromCards, source == null ? null : source.getSourceId());
+        freezeState(game, fromCards, source == null ? null : source.getSourceId(), null, null);
         return makeChoiceFallback(outcome, target, source, game, fromCards);//continue with default target until able to pause
     }
     @Override
     public TriggeredAbility chooseTriggeredAbility(List<TriggeredAbility> abilities, Game game) {
+        if (game.isPaused() || game.checkIfGameIsOver())
+            return super.chooseTriggeredAbility(abilities, game);
 
         if (abilities.isEmpty() || abilities.size() == 1) {
             return super.chooseTriggeredAbility(abilities, game);
@@ -256,7 +259,7 @@ public class MCTSPlayer extends ComputerPlayer {
                 logger.error("MCTSPlayer.chooseTriggeredAbility: choice is null");
                 return super.chooseTriggeredAbility(abilities, game);
             }
-            TriggeredAbility triggeredAbility = abilities.stream().filter(id -> choice.equals(id)).findFirst().orElse(null);
+            TriggeredAbility triggeredAbility = abilities.stream().filter(ta -> choice.equals(ta.getId())).findFirst().orElse(null);
             if(triggeredAbility == null) {
                 logger.error("MCTSPlayer.chooseTriggeredAbility: choice is null");
                 return super.chooseTriggeredAbility(abilities, game);
@@ -266,11 +269,12 @@ public class MCTSPlayer extends ComputerPlayer {
 
             return triggeredAbility;
         }
+        chooseTargetOptions = abilities.stream().map(MageItem::getId).collect(Collectors.toSet());
         StringBuilder sb = new StringBuilder();
         sb.append(":put trigger on top of stack:");
         decisionText = sb.toString();
         actionType = ActionEncoder.ActionType.CHOOSE_TARGET;
-        freezeState(game);
+        freezeState(game, null, null, abilities, null);
         return super.chooseTriggeredAbility(abilities, game);
 
     }
@@ -328,7 +332,7 @@ public class MCTSPlayer extends ComputerPlayer {
         }
         decisionText = message;
         actionType = ActionEncoder.ActionType.CHOOSE_USE;
-        freezeState(game, null, source == null ? null : source.getSourceId());
+        freezeState(game, null, source == null ? null : source.getSourceId(), null, null);
         return false;
     }
     @Override

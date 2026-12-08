@@ -685,7 +685,9 @@ public class StateEncoder {
             for (TriggeredAbility ta: triggeredAbilities) {
                 addNode(Node.Type.ABILITY, cleanString(ta.toString()), ta.getId());
                 processTriggeredAbility(ta, game, ta.getId());
-                addEdge(ta.getId(), ta.getSourceId(), "source");
+                if(featureGraph.containsKey(ta.getId())) {
+                    addEdge(ta.getId(), ta.getSourceId(), "source");
+                }
                 addEdge(GAME_ROOT_ID, ta.getId(), "TriggerOrderOptionPile");
             }
         }
