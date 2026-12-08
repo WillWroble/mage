@@ -6,14 +6,24 @@ import mage.abilities.common.PassAbility;
 import mage.abilities.costs.mana.ManaCost;
 import mage.cards.Card;
 import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.choices.Choice;
+import mage.choices.ChoiceImpl;
 import mage.constants.*;
 import mage.game.Game;
 import mage.player.ai.config.MCTSDefaults;
 import mage.player.ai.encoder.ActionEncoder;
 import mage.player.ai.encoder.StateEncoder;
+import mage.players.OrderTriggersAbility;
 import mage.players.Player;
 import mage.target.Target;
+import mage.target.TargetCard;
+import mage.target.TargetImpl;
+import mage.target.TargetObject;
+import mage.target.common.TargetActivatedAbility;
+import mage.target.common.TargetActivatedOrTriggeredAbility;
+import mage.target.common.TargetAnyTarget;
+import mage.target.targetpointer.TargetPointerImpl;
 import org.apache.log4j.Logger;
 
 import java.util.*;
@@ -114,48 +124,49 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         game.getState().setPriorityPlayerId(playerId);
         game.firePriorityEvent(playerId);
         List<ActivatedAbility> playableAbilities = getPlayableAbilities(game);
-        if(playableAbilities.size() < 2) {
+        if (playableAbilities.size() < 2) {
             logger.info("auto pass");
             pass(game);
             return false;
         }
         allMana = true;
-        for(ActivatedAbility ability : playableAbilities) {
+        for (ActivatedAbility ability : playableAbilities) {
             allMana &= (ability.isManaActivatedAbility() || ability instanceof PassAbility);
         }
         Ability ability = null;
         MCTSNode best = getNextAction(game, ActionEncoder.ActionType.PRIORITY);
         boolean success = false;
-        if(best != null && best.getPriorityAction() != null) {
+        if (best != null && best.getPriorityAction() != null) {
             ability = best.getPriorityAction().copy();
             success = activateAbility((ActivatedAbility) ability, game);
             root = best;
         }
-        if(ability == null) {
+        if (ability == null) {
             logger.error("couldn't choose ability - passing instead");
             pass(game);
             return false;
         }
-        if(!success) {
+        if (!success) {
             logger.error("failed to activate chosen ability: " + ability.toString());
             throw new IllegalStateException("failed to activate chosen ability - game failure");
         }
-        if(getPlayerHistory().prioritySequence.isEmpty()) {
+        if (getPlayerHistory().prioritySequence.isEmpty()) {
             logger.error("priority sequence update failure");
         }
         if (ability instanceof PassAbility) {
             return false;
         }
-        if(!allMana) {
+        if (!allMana) {
             logger.info("playable abilities: " + playableAbilities);
             logger.info(game.getTurn().getValue(game.getTurnNum()) + "chose action:" + ability + " success ratio: " + root.getMeanScore());
             logLife(game);
             printBattlefieldScore(game, playerId);
-        } else if(!getManaPool().isEmpty()) {
+        } else if (!getManaPool().isEmpty()) {
             logger.info("pool=" + getManaPool());
         }
         return true;
     }
+
     protected MCTSNode calculateActions(Game game, ActionEncoder.ActionType action) {
         applyMCTS(game, action);
         if (root != null && root.bestChild(game) != null) {
@@ -165,6 +176,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
             return null;
         }
     }
+
     protected MCTSNode getNextAction(Game game, ActionEncoder.ActionType actionType) {
         //TODO: implement. right now only RL version supported
         return null;
@@ -179,23 +191,26 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
     public void selectBlockers(Ability source, Game game, UUID defendingPlayerId) {
         selectBlockersOneAtATime(source, game, defendingPlayerId);
     }
+
     @Override
-    public boolean playManaHandling (Ability ability, ManaCost unpaid, final Game game) {
-        if(autoTap) {
+    public boolean playManaHandling(Ability ability, ManaCost unpaid, final Game game) {
+        if (autoTap) {
             return super.playManaHandling(ability, unpaid, game);
         } else {
             return autoPayFromPool(ability, unpaid, game);
         }
     }
 
+
     @Override
     protected boolean makeChoice(Outcome outcome, Target target, Ability source, Game game, Cards fromCards) {
+
         // choose itself for starting player all the time
         if (target.getMessage(game).equals("Select a starting player")) {
             target.add(this.getId(), game);
             return true;
         }
-        if(game.isSimulation()) {
+        if (game.isSimulation()) {
             return super.makeChoice(outcome, target, source, game, fromCards);
         }
 
@@ -224,7 +239,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
             //if only one possible just choose it and leave
             UUID id = possible.iterator().next();
             target.addTarget(id, source, game);
-            if(target.contains(id)) {
+            if (target.contains(id)) {
                 getPlayerHistory().targetSequence.add(id);
                 return true;
             }
@@ -232,19 +247,19 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         }
 
         root = getNextAction(game, ActionEncoder.ActionType.CHOOSE_TARGET);
-        if(root == null) {
-            return super.makeChoice( outcome,  target,  source,  game,  fromCards);
+        if (root == null) {
+            return super.makeChoice(outcome, target, source, game, fromCards);
         }
         UUID targetId = root.getTargetAction();
-        if(targetId == null) {
+        if (targetId == null) {
             logger.error("target id is null");
             return false;
         }
         logger.info(String.format("Targeting %s", game.getEntityName(targetId)));
 
-        if(!targetId.equals(STOP_CHOOSING)) {
+        if (!targetId.equals(STOP_CHOOSING)) {
             target.addTarget(targetId, source, game);
-            if(target.contains(targetId)) {
+            if (target.contains(targetId)) {
                 getPlayerHistory().targetSequence.add(targetId);
                 makeChoice(outcome, target, source, game, fromCards);
             }
@@ -256,6 +271,30 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
 
     }
     @Override
+    public TriggeredAbility chooseTriggeredAbility(List<TriggeredAbility> abilities, Game game) {
+        if (abilities.isEmpty() || abilities.size() == 1) {
+            return super.chooseTriggeredAbility(abilities, game);
+        }
+        root = getNextAction(game, ActionEncoder.ActionType.CHOOSE_TARGET);
+        if (root == null) {
+            logger.error("chooseTriggeredAbility: root is null");
+            return super.chooseTriggeredAbility(abilities, game);
+        }
+        UUID targetId = root.getTargetAction();
+        if (targetId == null) {
+            logger.error("chooseTriggeredAbility: target id is null");
+            return super.chooseTriggeredAbility(abilities, game);
+        }
+        TriggeredAbility ability = abilities.stream().filter(t -> t.getId().equals(targetId)).findFirst().orElse(null);
+        if (ability == null) {
+            logger.error("chooseTriggeredAbility: ability is null");
+            return super.chooseTriggeredAbility(abilities, game);
+        }
+        getPlayerHistory().targetSequence.add(targetId);
+        return ability;
+    }
+
+    @Override
     public boolean choose(Outcome outcome, Choice choice, Game game) {
         if (choice.getMessage() != null && (choice.getMessage().equals("Choose creature type") || choice.getMessage().equals("Choose a creature type"))) {
             if (chooseCreatureType(outcome, choice, game)) {
@@ -264,21 +303,21 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         }
         logger.info("base make choice " + choice.toString());
         choiceOptions = new HashSet<>(choice.getKeyChoices().keySet());
-        if(choiceOptions.isEmpty()) {
+        if (choiceOptions.isEmpty()) {
             choiceOptions = choice.getChoices();
         }
-        if(choiceOptions.isEmpty()) {
+        if (choiceOptions.isEmpty()) {
             logger.info("choice is empty, spell fizzled");
             return false;
         }
         root = getNextAction(game, ActionEncoder.ActionType.MAKE_CHOICE);
-        if(root == null) {
+        if (root == null) {
             return false;
         }
         String chosen = root.getChoiceAction();
         logger.info(String.format("Choosing %s", chosen));
         getPlayerHistory().choiceSequence.add(chosen);
-        if(!choice.getKeyChoices().isEmpty()) {
+        if (!choice.getKeyChoices().isEmpty()) {
             choice.setChoiceByKey(chosen);
         } else {
             choice.setChoice(chosen);
@@ -286,21 +325,22 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
 
         return true;
     }
+
     @Override
     protected int makeChoiceAmount(int min, int max, Game game, Ability source, boolean isManaPay) {
-        if(game.isPaused() || game.checkIfGameIsOver()) {
+        if (game.isPaused() || game.checkIfGameIsOver()) {
             return min;
         }
-        if(min >= max) {//one or fewer choices
+        if (min >= max) {//one or fewer choices
             return min;
         }
-        if(max - min > 64) {//clamp for safety
+        if (max - min > 64) {//clamp for safety
             max = min + 64;
         }
         numOptionsSize = max - min + 1;
         logger.info("base choose amount " + min + " to " + max);
         root = getNextAction(game, ActionEncoder.ActionType.CHOOSE_NUM);
-        if(root == null) {
+        if (root == null) {
             getPlayerHistory().numSequence.add(min);
             return min;
         }
@@ -310,26 +350,28 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
 
         return chosenNum + min;
     }
+
     public Mode chooseMode(Modes modes, Ability source, Game game) {
         List<Mode> modeOptions = modes.getAvailableModes(source, game).stream()
                 .filter(mode -> !modes.getSelectedModes().contains(mode.getId()))
                 .filter(mode -> mode.getTargets().canChoose(source.getControllerId(), source, game)).collect(Collectors.toList());
-        if(modes.getMinModes() <= modes.getSelectedModes().size()) {
+        if (modes.getMinModes() <= modes.getSelectedModes().size()) {
             if (!modeOptions.contains(null)) {
                 modeOptions.add(0, null);
             }
         }
-        int chosenMode = makeChoiceAmount(0, modeOptions.size()-1, game, source, false);
+        int chosenMode = makeChoiceAmount(0, modeOptions.size() - 1, game, source, false);
         return modeOptions.get(chosenMode);
     }
+
     @Override
     public boolean chooseUse(Outcome outcome, String message, String secondMessage, String trueText, String falseText, Ability source, Game game) {
         logger.info("base choose use " + message);
-        if(game.isSimulation()) {
+        if (game.isSimulation()) {
             return false;
         }
         root = getNextAction(game, ActionEncoder.ActionType.CHOOSE_USE);
-        if(root == null) {
+        if (root == null) {
             getPlayerHistory().useSequence.add(false);
             return false;
         }
@@ -338,9 +380,11 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         getPlayerHistory().useSequence.add(chosen);
         return chosen;
     }
+
+
     @Override
     public boolean chooseMulligan(Game game) {
-        if(getHand().size() < 6 || !allowMulligans) {//TODO: make this toggleable
+        if (getHand().size() < 6 || !allowMulligans) {//TODO: make this toggleable
             return false;
         }
         logger.info(getHand().getCards(game).toString());
@@ -379,6 +423,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         mcts.setMCTSSimulation(true);
         return mcts;
     }
+
     public static void shuffleUnknowns(Game mcts, UUID playerId) {
         for (Player newPlayer : mcts.getState().getPlayers().values()) {
             if (!newPlayer.getId().equals(playerId)) {
@@ -398,6 +443,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
             }
         }
     }
+
     protected void logLife(Game game) {
         StringBuilder sb = new StringBuilder();
         sb.append(game.getTurn().getValue(game.getTurnNum()));
@@ -406,6 +452,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         }
         logger.info(sb.toString());
     }
+
     protected void printBattlefieldScore(Game game, UUID playerId) {
         // hand
         Player player = game.getPlayer(playerId);
@@ -418,7 +465,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
                 .append(cardsInfo)
                 .append("]");
         logger.info(sb.toString());
-        for(Player myPlayer : game.getPlayers().values()) {
+        for (Player myPlayer : game.getPlayers().values()) {
             // battlefield
             sb.setLength(0);
             String ownPermanentsInfo = game.getBattlefield().getAllPermanents().stream()
@@ -433,13 +480,15 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         }
 
     }
+
     @Override
     public boolean isManualTappingAI() {
         return !autoTap;
     }
+
     @Override
     protected List<ActivatedAbility> getPlayableAbilities(Game originalGame) {
-        if(autoTap) {
+        if (autoTap) {
             List<ActivatedAbility> out = getPlayable(originalGame, true);
             out = out.stream().filter(a -> !a.isManaAbility()).collect(Collectors.toList());
             out.add(new PassAbility());
@@ -448,4 +497,5 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
             return super.getPlayableAbilities(originalGame);
         }
     }
+
 }

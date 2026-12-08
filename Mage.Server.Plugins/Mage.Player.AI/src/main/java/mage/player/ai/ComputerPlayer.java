@@ -1145,6 +1145,7 @@ public class ComputerPlayer extends PlayerImpl {
         return null;
     }
 
+
     @Override
     public int getAmount(int min, int max, String message, Ability source, Game game) {
         return makeChoiceAmount(min, max, game, source, false);

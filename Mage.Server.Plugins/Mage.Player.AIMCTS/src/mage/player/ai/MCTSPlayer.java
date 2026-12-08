@@ -4,6 +4,7 @@ import mage.abilities.*;
 import mage.abilities.common.PassAbility;
 import mage.abilities.costs.mana.ManaCost;
 import mage.cards.Cards;
+import mage.cards.CardsImpl;
 import mage.choices.Choice;
 import mage.constants.Outcome;
 import mage.game.Game;
@@ -11,9 +12,11 @@ import mage.game.GameImpl;
 import mage.player.ai.encoder.ActionEncoder;
 import mage.player.ai.encoder.FeatureGraph;
 import mage.player.ai.encoder.StateEncoder;
+import mage.players.OrderTriggersAbility;
 import mage.players.Player;
 import mage.players.PlayerScript;
 import mage.target.Target;
+import mage.target.common.TargetActivatedOrTriggeredAbility;
 import mage.util.RateLimitedLogger;
 import org.apache.log4j.Logger;
 
@@ -104,13 +107,14 @@ public class MCTSPlayer extends ComputerPlayer {
         return drawCards(num, source, game, null);
     }
     private void freezeState(Game game) {
-        freezeState(game, null, null);
+        freezeState(game, null, null, null, null);
     }
-    private void freezeState(Game game, Cards options, UUID decisionSource) {
+    private void freezeState(Game game, Cards options, UUID decisionSource, List<TriggeredAbility> triggeredAbilities, Choice choice) {
         game.pause();
         lastToAct = true;
-        featureGraph = encoder.processState(game, playerId, actionType, decisionText, options, decisionSource);
+        featureGraph = encoder.processState(game, playerId, actionType, decisionText, options, decisionSource, triggeredAbilities, choice);
     }
+
     @Override
     public boolean priority(Game game) {
         if(game.isPaused() || game.checkIfGameIsOver()) return false;
@@ -239,6 +243,36 @@ public class MCTSPlayer extends ComputerPlayer {
         actionType = ActionEncoder.ActionType.CHOOSE_TARGET;
         freezeState(game, fromCards, source == null ? null : source.getSourceId());
         return makeChoiceFallback(outcome, target, source, game, fromCards);//continue with default target until able to pause
+    }
+    @Override
+    public TriggeredAbility chooseTriggeredAbility(List<TriggeredAbility> abilities, Game game) {
+
+        if (abilities.isEmpty() || abilities.size() == 1) {
+            return super.chooseTriggeredAbility(abilities, game);
+        }
+        if (!actionScript.targetSequence.isEmpty()) {
+            UUID choice = actionScript.targetSequence.pollFirst();
+            if(choice == null) {
+                logger.error("MCTSPlayer.chooseTriggeredAbility: choice is null");
+                return super.chooseTriggeredAbility(abilities, game);
+            }
+            TriggeredAbility triggeredAbility = abilities.stream().filter(id -> choice.equals(id)).findFirst().orElse(null);
+            if(triggeredAbility == null) {
+                logger.error("MCTSPlayer.chooseTriggeredAbility: choice is null");
+                return super.chooseTriggeredAbility(abilities, game);
+            }
+            getPlayerHistory().targetSequence.add(choice);
+
+
+            return triggeredAbility;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(":put trigger on top of stack:");
+        decisionText = sb.toString();
+        actionType = ActionEncoder.ActionType.CHOOSE_TARGET;
+        freezeState(game);
+        return super.chooseTriggeredAbility(abilities, game);
+
     }
     @Override
     public boolean choose(Outcome outcome, Choice choice, Game game) {

@@ -12,6 +12,7 @@ import mage.abilities.keyword.KickerAbility;
 import mage.cards.Card;
 import mage.cards.Cards;
 import mage.cards.SplitCard;
+import mage.choices.Choice;
 import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.constants.Zone;
@@ -73,9 +74,9 @@ public class StateEncoder {
 
 
     private void processManaCosts(ManaCosts<ManaCost> manaCost, UUID parentId) {
-        addNumericFeature("ManaValue", manaCost.manaValue(), parentId);
+        addNumericLeaf("ManaValue", manaCost.manaValue(), parentId);
         for(ManaCost mc : manaCost) {
-            addFeature(mc.getText(), parentId);
+            addLeaf(mc.getText(), parentId);
         }
     }
     private void processCosts(Costs<Cost> costs, ManaCosts<ManaCost> manaCosts, UUID parentId) {
@@ -83,7 +84,7 @@ public class StateEncoder {
         if(manaCosts != null && !manaCosts.isEmpty()) processManaCosts(manaCosts, parentId);
         if(costs == null || costs.isEmpty()) return;
         for(Cost cc : costs) {
-            addFeature(cc.getText(), parentId);
+            addLeaf(cc.getText(), parentId);
         }
     }
     private void processAbility(Ability a, Game game, UUID parentId) {
@@ -95,22 +96,22 @@ public class StateEncoder {
         }
         for(Mode m : a.getModes().getAvailableModes(a, game)) {
             for(Effect e : m.getEffects()) {
-                addFeature(cleanString(e.getText(m)), parentId);
+                addLeaf(cleanString(e.getText(m)), parentId);
             }
         }
         //process watchers
         for (Watcher w : a.getWatchers()) {
-            if(w.conditionMet()) addFeature(w.getKey(), parentId);
+            if(w.conditionMet()) addLeaf(w.getKey(), parentId);
         }
     }
     private void processActivatedAbility(ActivatedAbility aa, Game game, UUID parentId) {
 
         processAbility(aa, game, parentId);
-        if(aa.isManaAbility()) addFeature("ManaAbility", parentId);
+        if(aa.isManaAbility()) addLeaf("ManaAbility", parentId);
         try {
             UUID controllerId = aa.getControllerId();
             if (controllerId != null && aa.copy().canActivate(controllerId, game).canActivate()) {
-                addFeature("CanActivate", parentId);
+                addLeaf("CanActivate", parentId);
             }
         } catch (Exception e) {
             logger.warn("failed activation check in encoder: " + aa);
@@ -120,39 +121,41 @@ public class StateEncoder {
 
         processAbility(ta, game, parentId);
 
-        if(!ta.checkTriggeredLimit(game)) addFeature("ReachedTriggerLimit", parentId);
-        if(ta.checkUsedAlready(game)) addFeature("UsedAlready", parentId);
-        if(ta.getTriggerEvent() != null) addFeature(ta.getTriggerEvent().getType().name(), parentId);
+        if(!ta.checkTriggeredLimit(game)) addLeaf("ReachedTriggerLimit", parentId);
+        if(ta.checkUsedAlready(game)) addLeaf("UsedAlready", parentId);
+        if(ta.getTriggerEvent() != null) addLeaf(ta.getTriggerEvent().getType().name(), parentId);
 
     }
     //encodes only static features of card, see permanents for dynamic feature encoding
     private void processCard(Card c, Game game, UUID parentId) {
 
+        //owner
+        addEdge(parentId, c.getOwnerId(), "owner");
         //process counters (suspend is the only non-permanent dynamic feature I can think of)
         Counters counters = c.getCounters(game);
         for (String counterName : counters.keySet()) {
-            addNumericFeature(counterName, counters.get(counterName).getCount(), parentId);
+            addNumericLeaf(counterName, counters.get(counterName).getCount(), parentId);
         }
         //static attribute of card, TYPE.PERM is for actual permanents on the battlefield
         if(c.isPermanent()) {
-            addFeature("PermanentType", parentId, "static");
+            addLeaf("PermanentType", parentId, "static");
         }
         //add types
         for (CardType ct : c.getCardType()) {
-            addFeature(ct.name(), parentId, "static");
+            addLeaf(ct.name(), parentId, "static");
         }
         //add color
-        if(c.getColor().isRed()) addFeature("RedCard", parentId);
-        if(c.getColor().isWhite()) addFeature("WhiteCard", parentId);
-        if(c.getColor().isBlack()) addFeature("BlackCard", parentId);
-        if(c.getColor().isGreen()) addFeature("GreenCard", parentId);
-        if(c.getColor().isBlue()) addFeature("BlueCard", parentId);
-        if(c.getColor().isColorless()) addFeature("ColorlessCard", parentId);
-        if(c.getColor().isMulticolored()) addFeature("MultiColored", parentId);
+        if(c.getColor().isRed()) addLeaf("RedCard", parentId);
+        if(c.getColor().isWhite()) addLeaf("WhiteCard", parentId);
+        if(c.getColor().isBlack()) addLeaf("BlackCard", parentId);
+        if(c.getColor().isGreen()) addLeaf("GreenCard", parentId);
+        if(c.getColor().isBlue()) addLeaf("BlueCard", parentId);
+        if(c.getColor().isColorless()) addLeaf("ColorlessCard", parentId);
+        if(c.getColor().isMulticolored()) addLeaf("MultiColored", parentId);
 
         //add subtypes
         for (SubType st : c.getSubtype()) {
-            if(!st.name().isEmpty()) addFeature(st.name(), parentId,  "static");
+            if(!st.name().isEmpty()) addLeaf(st.name(), parentId,  "static");
         }
         ManaCosts<ManaCost> mc = c.getManaCost();
         processManaCosts(mc, parentId);
@@ -162,31 +165,33 @@ public class StateEncoder {
     private void processPermBattlefield(Permanent p, Game game, UUID playerId, UUID parentId) {
         //process as card
         processCardInZone(p, Zone.BATTLEFIELD, game, parentId);
+        //add controller edge
+        addEdge(parentId, p.getControllerId(), "controller");
 
-        addFeature(p.getMainCard().getName(), parentId,  "static");
+        addLeaf(p.getMainCard().getName(), parentId,  "static");
         //is tapped?
-        if(p.isTapped()) addFeature("Tapped", parentId);
+        if(p.isTapped()) addLeaf("Tapped", parentId);
 
         //dynamic effects
         for (CardType ct : p.getCardType(game)) {
-            addFeature(ct.name(), parentId);
+            addLeaf(ct.name(), parentId);
         }
         for (SubType st : p.getSubtype(game)) {
-            addFeature(st.name(),  parentId);
+            addLeaf(st.name(),  parentId);
         }
-        if(p.getMainCard().getColor().isRed()) addFeature("RedCard", parentId, "static");
-        if(p.getMainCard().getColor().isWhite()) addFeature("WhiteCard", parentId, "static");
-        if(p.getMainCard().getColor().isBlack()) addFeature("BlackCard", parentId, "static");
-        if(p.getMainCard().getColor().isGreen()) addFeature("GreenCard", parentId, "static");
-        if(p.getMainCard().getColor().isBlue()) addFeature("BlueCard", parentId, "static");
-        if(p.getMainCard().getColor().isColorless()) addFeature("ColorlessCard", parentId, "static");
-        if(p.getMainCard().getColor().isMulticolored()) addFeature("MultiColored", parentId, "static");
+        if(p.getMainCard().getColor().isRed()) addLeaf("RedCard", parentId, "static");
+        if(p.getMainCard().getColor().isWhite()) addLeaf("WhiteCard", parentId, "static");
+        if(p.getMainCard().getColor().isBlack()) addLeaf("BlackCard", parentId, "static");
+        if(p.getMainCard().getColor().isGreen()) addLeaf("GreenCard", parentId, "static");
+        if(p.getMainCard().getColor().isBlue()) addLeaf("BlueCard", parentId, "static");
+        if(p.getMainCard().getColor().isColorless()) addLeaf("ColorlessCard", parentId, "static");
+        if(p.getMainCard().getColor().isMulticolored()) addLeaf("MultiColored", parentId, "static");
 
         //dynamic abilities
         List<Ability> abilities = p.getAbilities(game);
         if(!abilities.isEmpty()) {
             for(Ability a : abilities) {
-                if(addNode(FeatureGraph.Node.Type.ABILITY, cleanString(a.toString()), a.getId(), parentId)) {
+                if(addNode(FeatureGraph.Node.Type.ABILITY, cleanString(a.toString()), a.getId())) {
                     if (a instanceof TriggeredAbility) {
                         processTriggeredAbility((TriggeredAbility) a, game, a.getId());
                     } else if (a instanceof ActivatedAbility) {
@@ -195,6 +200,7 @@ public class StateEncoder {
                         processAbility(a, game, a.getId());
                     }
                 }
+                addEdge(a.getId(), parentId, "source");
             }
         }
 
@@ -205,7 +211,8 @@ public class StateEncoder {
                 Permanent attachment = game.getPermanent(id);
                 if(attachment == null) continue;
                 //perms will always be filled in normal iteration
-                addNode(FeatureGraph.Node.Type.PERMANENT, attachment.getName(), id, parentId, "attachment");
+                addNode(FeatureGraph.Node.Type.PERMANENT, attachment.getName(), id);
+                addEdge(parentId, id, "attachment");
             }
         }
         //process imprinted
@@ -214,22 +221,22 @@ public class StateEncoder {
             for (UUID id : imprinted) {
                 Card imprintedCard = game.getCard(id);
                 if(imprintedCard == null) continue;
-                addNode(FeatureGraph.Node.Type.CARD, imprintedCard.getName(), id, parentId, "imprinted");
+                addNode(FeatureGraph.Node.Type.CARD, imprintedCard.getName(), id);
+                addEdge(parentId, id, "imprinted");
             }
         }
         //paired
         Card pairedCard = (Card) p.getPairedCard();
         if(pairedCard != null) {
-            addNode(FeatureGraph.Node.Type.CARD, pairedCard.getName(), pairedCard.getId(), parentId, "paired");
+            addNode(FeatureGraph.Node.Type.CARD, pairedCard.getName(), pairedCard.getId());
+            addEdge(parentId, pairedCard.getId(), "paired");
         }
         //process special exile zone (oblivion ring effect)
         UUID exileId = CardUtil.getExileZoneId(game, p.getId(), p.getZoneChangeCounter(game));
         ExileZone exileZone = game.getExile().getExileZone(exileId);
 
         if (exileZone != null) {
-            if (addNode(FeatureGraph.Node.Type.ZONE, cleanString(exileZone.getName()), exileZone.getId(), parentId, "exiled")) {
-                processExileZone(exileZone, game, exileZone.getId());
-            }
+            processExileZone(exileZone, game, exileZone.getName(), parentId);
         }
 
 
@@ -237,44 +244,46 @@ public class StateEncoder {
 
 
         //unique flags
-        if(p.isFlipped()) addFeature("flipped", parentId);
-        if(p.isHarnessed()) addFeature("harnessed", parentId);
-        if(p.isSolved()) addFeature("solved", parentId);
-        if(p.isSuspected()) addFeature("suspected", parentId);
-        if(p.isRingBearer()) addFeature("RingBearer", parentId);
-        if(p.isRenowned()) addFeature("Renowned", parentId);
-        if(p.isMonstrous()) addFeature("Monstrous", parentId);
-        if(p.isCloaked()) addFeature("Cloaked", parentId);
-        if(p.isDisguised()) addFeature("disguised", parentId);
-        if(p.isMorphed()) addFeature("morphed", parentId);
-        if(p.isLeftDoorUnlocked()) addFeature("Room-LeftDoor", parentId);
-        if(p.isRightDoorUnlocked()) addFeature("Room-RightDoor",parentId);
+        if(p.isFlipped()) addLeaf("flipped", parentId);
+        if(p.isHarnessed()) addLeaf("harnessed", parentId);
+        if(p.isSolved()) addLeaf("solved", parentId);
+        if(p.isSuspected()) addLeaf("suspected", parentId);
+        if(p.isRingBearer()) addLeaf("RingBearer", parentId);
+        if(p.isRenowned()) addLeaf("Renowned", parentId);
+        if(p.isMonstrous()) addLeaf("Monstrous", parentId);
+        if(p.isCloaked()) addLeaf("Cloaked", parentId);
+        if(p.isDisguised()) addLeaf("disguised", parentId);
+        if(p.isMorphed()) addLeaf("morphed", parentId);
+        if(p.isLeftDoorUnlocked()) addLeaf("Room-LeftDoor", parentId);
+        if(p.isRightDoorUnlocked()) addLeaf("Room-RightDoor",parentId);
 
 
         if(p.isCreature(game)) {
-            if(p.hasSummoningSickness()) addFeature("SummoningSick", parentId);
-            if(p.canAttack(game.getOpponent(playerId).getId(), game)) addFeature("CanAttack", parentId);
-            if(p.canBlockAny(game)) addFeature("CanBlock", parentId);
-            if(p.isPassedInCombat()) addFeature("PassedInCombat", parentId);
+            if(p.hasSummoningSickness()) addLeaf("SummoningSick", parentId);
+            if(p.canAttack(game.getOpponent(playerId).getId(), game)) addLeaf("CanAttack", parentId);
+            if(p.canBlockAny(game)) addLeaf("CanBlock", parentId);
+            if(p.isPassedInCombat()) addLeaf("PassedInCombat", parentId);
             if(p.isAttacking()) {
-                addFeature("Attacking", parentId);
+                addLeaf("Attacking", parentId);
                 UUID defender = game.getCombat().getDefenderId(p.getId());
-                processTarget(defender, game, playerId, parentId, "defender");
+                processTarget(defender, game, parentId, "defender");
                 for(UUID blockerId : game.getCombat().findGroup(p.getId()).getBlockers()) {
                     Permanent blocker  = game.getPermanent(blockerId);
-                    addNode(FeatureGraph.Node.Type.PERMANENT, blocker.getName(), blocker.getId(), parentId, "blocker");
+                    addNode(FeatureGraph.Node.Type.PERMANENT, blocker.getName(), blocker.getId());
+                    addEdge(parentId, blocker.getId(), "blocker");
                 }
 
             }
-            addNumericFeature("Damage", p.getDamage(), parentId);
-            addNumericFeature("Power", p.getPower().getValue(), parentId);
-            addNumericFeature("Toughness", p.getToughness().getValue(), parentId);
+            addNumericLeaf("Damage", p.getDamage(), parentId);
+            addNumericLeaf("Power", p.getPower().getValue(), parentId);
+            addNumericLeaf("Toughness", p.getToughness().getValue(), parentId);
         }
     }
     private void processCardInZone(Card c, Zone z, Game game, UUID parentId) {
 
         //process as card (static features)
         processCard(c, game, parentId);
+        addLeaf(z.name(), parentId, "zone");
 
 
         Abilities<Ability> allAbilities = c.getAbilities(game);
@@ -286,95 +295,105 @@ public class StateEncoder {
         }
         //static abilities
         for (StaticAbility sa : allAbilities.getStaticAbilities(z)) {
-            addNode(FeatureGraph.Node.Type.ABILITY, cleanString(sa.toString()), sa.getId(), parentId);
+            addNode(FeatureGraph.Node.Type.ABILITY, cleanString(sa.toString()), sa.getId());
             processAbility(sa, game, sa.getId());
+            addEdge(sa.getId(), parentId, "source");
         }
         //activated abilities
         for(ActivatedAbility aa : allAbilities.getPlayableAbilities(z)) {
-            addNode(FeatureGraph.Node.Type.ABILITY, cleanString(aa.toString()), aa.getId(), parentId);
+            addNode(FeatureGraph.Node.Type.ABILITY, cleanString(aa.toString()), aa.getId());
             processActivatedAbility(aa, game, aa.getId());
+            addEdge(aa.getId(), parentId, "source");
         }
         //triggered abilities
         for(TriggeredAbility ta : allAbilities.getTriggeredAbilities(z)) {
-            addNode(FeatureGraph.Node.Type.ABILITY, cleanString(ta.toString()), ta.getId(), parentId);
+            addNode(FeatureGraph.Node.Type.ABILITY, cleanString(ta.toString()), ta.getId());
             processTriggeredAbility(ta, game, ta.getId());
+            addEdge(ta.getId(), parentId, "source");
 
         }
         //cards castable from graveyard/exile through a permission effect (Case of the Uneaten Feast, warp recast, impulse draw):
         if (z == Zone.GRAVEYARD || z == Zone.EXILED) {
             for (ActivatedAbility aa : allAbilities.getActivatedAbilities(Zone.HAND)) {
                 if (aa instanceof SpellAbility || aa instanceof PlayLandAbility) {
-                    addNode(FeatureGraph.Node.Type.ABILITY, cleanString(aa.toString()), aa.getId(), parentId);
+                    addNode(FeatureGraph.Node.Type.ABILITY, cleanString(aa.toString()), aa.getId());
                     processActivatedAbility(aa, game, aa.getId());
+                    addEdge(aa.getId(), parentId, "source");
                 }
             }
         }
     }
-    private void processBattlefield(Battlefield bf, Game game, UUID playerId, UUID parentId) {
+    private void processBattlefield(Battlefield bf, Game game, UUID playerId) {
         List<Permanent> permanents = bf.getAllActivePermanents(playerId);
-        addNumericFeature("BattlefieldSize", permanents.size(), parentId);
+        addNumericLeaf("BattlefieldSize", permanents.size(), playerId);
         for (Permanent p : permanents) {
-            addNode(FeatureGraph.Node.Type.PERMANENT, p.getName(), p.getId(), parentId);
+            addNode(FeatureGraph.Node.Type.PERMANENT, p.getName(), p.getId());
             processPermBattlefield(p, game, playerId, p.getId());
         }
     }
-    private void processGraveyard(Graveyard gy, Game game, UUID parentId) {
-        addNumericFeature("GraveyardSize", gy.getCards(game).size(), parentId);
+    private void processGraveyard(Graveyard gy, Game game, UUID playerId) {
+        addNumericLeaf("GraveyardSize", gy.getCards(game).size(), playerId);
         for (Card c : gy.getCardsSorted(game)) {
-            addNode(FeatureGraph.Node.Type.CARD, c.getName(), c.getId(), parentId);
+            addNode(FeatureGraph.Node.Type.CARD, c.getName(), c.getId());
             processCardInZone(c, Zone.GRAVEYARD, game, c.getId());
         }
     }
-    private void processHand(Cards hand, Game game, UUID parentId) {
+    private void processHand(Cards hand, Game game) {
         for (Card c : hand.getCardsSorted(game)) {
-            addNode(FeatureGraph.Node.Type.CARD, c.getName(), c.getId(), parentId);
+            addNode(FeatureGraph.Node.Type.CARD, c.getName(), c.getId());
             processCardInZone(c, Zone.HAND, game, c.getId());
         }
     }
-    private void processTarget(UUID target, Game game, UUID playerId, UUID parentId, String edge) {
+    private void processTarget(UUID target, Game game, UUID parentId, String edge) {
         if(game.getPermanent(target) != null) {
-            addNode(FeatureGraph.Node.Type.PERMANENT, game.getEntityName(target), target, parentId, edge);
+            addNode(FeatureGraph.Node.Type.PERMANENT, game.getEntityName(target), target);
+            addEdge(parentId, target, edge);
         } else if (game.getPlayer(target) != null) {
-            addNode(FeatureGraph.Node.Type.PLAYER, game.getEntityName(target), target, parentId, edge);
+            addNode(FeatureGraph.Node.Type.PLAYER, game.getEntityName(target), target);
+            addEdge(parentId, target, edge);
         } else if (game.getStack().getStackObject(target) != null) {
-            addNode(FeatureGraph.Node.Type.STACK_OBJECT, cleanString(game.getStack().getStackObject(target).toString()), target, parentId, edge);
+            addNode(FeatureGraph.Node.Type.STACK_OBJECT, cleanString(game.getStack().getStackObject(target).toString()), target);
+            addEdge(parentId, target, edge);
         } else if (game.getCard(target) != null) {
-            addNode(FeatureGraph.Node.Type.CARD, game.getEntityName(target), target, parentId, edge);
+            addNode(FeatureGraph.Node.Type.CARD, game.getEntityName(target), target);
+            addEdge(parentId, target, edge);
         } else if (target == null || !target.equals(STOP_CHOOSING)) {
             logger.warn("unknown target type");
         }
     }
     private void processStackObject(StackObject so, Game game, UUID playerId, UUID parentId) {
-        if(so.getControllerId().equals(playerId)) addFeature("isController", parentId);
+        //if(so.getControllerId().equals(playerId)) addLeaf("isController", parentId);
+        addEdge(parentId, so.getControllerId(), "controller");
         Ability sa = so.getStackAbility();
         Card sourceCard = game.getCard(sa.getSourceId());
         if(sourceCard != null) {
             //process as card
-            if (addNode(Node.Type.CARD, sourceCard.getName(), sourceCard.getId(), parentId)) {
+            if (addNode(Node.Type.CARD, sourceCard.getName(), sourceCard.getId())) {
                 processCardInZone(sourceCard, Zone.STACK, game, sourceCard.getId());
             }
+            addEdge(parentId, sourceCard.getId(), "CardSource");
         }
-        addFeature(sa.getRule(), parentId);
+        addLeaf(sa.getRule(), parentId);
 
         Targets myTargets = sa.getTargets();
         if(!myTargets.isEmpty()) {
             int i = 0;
             for (Target target : myTargets) {
                 for (UUID id : target.getTargets()) {
-                    processTarget(id, game, playerId, parentId, "TARGET@"+ i);
+                    processTarget(id, game, parentId, "TARGET@"+ i);
                 }
                 i++;
             }
         }
         //kicker
         int totalKicks = KickerAbility.getKickedCounter(game, sa);
-        addNumericFeature("Kicks", totalKicks, parentId);
+        addNumericLeaf("Kicks", totalKicks, parentId);
         //cost tags
         Map<String, Object> tags = CardUtil.getSourceCostsTagsMap(game, sa);
         if (tags != null && !tags.isEmpty()) {
             for(String tag : tags.keySet()) {
                 Object v = tags.get(tag);
-                addNumericFeature(tag + "_CostTag", (v instanceof Integer) ? (Integer) v : 1, parentId);
+                addNumericLeaf(tag + "_CostTag", (v instanceof Integer) ? (Integer) v : 1, parentId);
             }
         }
         //modes
@@ -384,48 +403,51 @@ public class StateEncoder {
             for(UUID id : selectedModes) {
                 Mode m = sa.getModes().get(id);
                 for(Effect e : m.getEffects()) {
-                    addFeature(cleanString(e.getText(m)), parentId);
+                    addLeaf(cleanString(e.getText(m)), parentId);
                 }
             }
         }
         //variable cost
         int xValue = CardUtil.getSourceCostsTag(game, sa, "X", 0);
-        addNumericFeature("XValue", xValue, parentId);
+        addNumericLeaf("XValue", xValue, parentId);
 
     }
-    private void processStack(SpellStack stack, Game game, UUID playerId, UUID parentId) {
-        addNumericFeature("StackSize", stack.size(), parentId);
+    private void processStack(SpellStack stack, Game game, UUID playerId) {
+        addNumericLeaf("StackSize", stack.size(), FeatureGraph.GAME_ROOT_ID);
         Iterator<StackObject> itr = stack.iterator();
         StackObject so;
         int depth=0;
         while(itr.hasNext()) {
             depth++;
             so = itr.next();
-            addNode(FeatureGraph.Node.Type.STACK_OBJECT, cleanString(so.toString()), so.getId(), parentId);
-            addNumericFeature("Depth", depth, so.getId());
+            addNode(FeatureGraph.Node.Type.STACK_OBJECT, cleanString(so.toString()), so.getId());
+            addNumericLeaf("Depth", depth, so.getId());
             processStackObject(so, game, playerId, so.getId());
         }
     }
-    private void processExileZone(ExileZone exileZone, Game game, UUID parentId) {
+    private void processExileZone(ExileZone exileZone, Game game, String zName, UUID sourceId) {
         for (Card c : exileZone.getCardsSorted(game)) {
-            addNode(FeatureGraph.Node.Type.CARD, c.getName(), c.getId(), parentId);
+            addNode(FeatureGraph.Node.Type.CARD, c.getName(), c.getId());
             processCardInZone(c, Zone.EXILED, game, c.getId());
+            addLeaf(zName, c.getId(), "ExileZone");
+            if(sourceId != null) {
+                addEdge(sourceId, c.getId(), "ExileSource");
+            }
         }
     }
-    private void processExile(Exile exile, Game game, UUID parentId) {
+    private void processExile(Exile exile, Game game) {
 
         for (ExileZone ez : exile.getExileZones()) {
-            addNode(FeatureGraph.Node.Type.ZONE, cleanString(ez.getName()),  ez.getId(), parentId);
-            processExileZone(ez, game, ez.getId());
+            processExileZone(ez, game, ez.getName(), null);
         }
     }
     private void processMana(Mana mana, Game game, String condition, UUID parentId) {
-        addNumericFeature("GreenMana"+condition, mana.getGreen(), parentId);
-        addNumericFeature("RedMana"+condition, mana.getRed(), parentId);
-        addNumericFeature("BlueMana"+condition, mana.getBlue(), parentId);
-        addNumericFeature("WhiteMana"+condition, mana.getWhite(), parentId);
-        addNumericFeature("BlackMana"+condition, mana.getBlack(), parentId);
-        addNumericFeature("ColorlessMana"+condition, mana.getColorless(), parentId);
+        addNumericLeaf("GreenMana"+condition, mana.getGreen(), parentId);
+        addNumericLeaf("RedMana"+condition, mana.getRed(), parentId);
+        addNumericLeaf("BlueMana"+condition, mana.getBlue(), parentId);
+        addNumericLeaf("WhiteMana"+condition, mana.getWhite(), parentId);
+        addNumericLeaf("BlackMana"+condition, mana.getBlack(), parentId);
+        addNumericLeaf("ColorlessMana"+condition, mana.getColorless(), parentId);
     }
     private void processManaPool(ManaPool mp, Game game, UUID parentId) {
         processMana(mp.getMana(), game, "", parentId);
@@ -437,7 +459,7 @@ public class StateEncoder {
             }
         }
     }
-    private void processCommandZone(Game game, UUID playerId, UUID parentId) {
+    private void processCommandZone(Game game, UUID playerId) {
         // Command zone
         for (CommandObject co : game.getState().getCommand()) {
             if (co instanceof Emblem) {
@@ -445,19 +467,22 @@ public class StateEncoder {
                 if (playerId.equals(emblem.getControllerId())) {
                     // Emblems mainly have continuous/static abilities
                     for (Ability a : emblem.getAbilities()) {
-                        addNode(FeatureGraph.Node.Type.ABILITY, cleanString(a.toString()), a.getId(), parentId);
+                        addNode(FeatureGraph.Node.Type.ABILITY, cleanString(a.toString()), a.getId());
                         processAbility(a, game, a.getId());
+                        addEdge(a.getId(), playerId, "source");
                     }
                 }
             }
             if(co instanceof Commander) {
                 Commander commander = (Commander) co;
                 if (playerId.equals(commander.getControllerId())) {
-                    addNode(FeatureGraph.Node.Type.CARD, commander.getName(), commander.getId(), parentId);
+                    addNode(FeatureGraph.Node.Type.CARD, commander.getName(), commander.getId());
                     processCard(commander.getSourceObject(), game, commander.getId());
+                    addLeaf(Zone.COMMAND.name(), commander.getId(), "zone");
                     for (Ability a : commander.getAbilities()) {
-                        addNode(FeatureGraph.Node.Type.ABILITY, cleanString(a.toString()), a.getId(), parentId);
+                        addNode(FeatureGraph.Node.Type.ABILITY, cleanString(a.toString()), a.getId());
                         processAbility(a, game, a.getId());
+                        addEdge(a.getId(), commander.getId(), "source");
                     }
                 }
             }
@@ -467,9 +492,10 @@ public class StateEncoder {
         for (Emblem emblem : game.getState().getHelperEmblems()) {
             if (playerId.equals(emblem.getControllerId())) {
                 for (Ability a : emblem.getAbilities()) {
-                    if(addNode(FeatureGraph.Node.Type.ABILITY, cleanString(a.toString()), a.getId(), parentId)) {
+                    if(addNode(FeatureGraph.Node.Type.ABILITY, cleanString(a.toString()), a.getId())) {
                         processAbility(a, game, a.getId());
                     }
+                    addEdge(a.getId(), playerId, emblem.getName());
                 }
             }
         }
@@ -479,22 +505,22 @@ public class StateEncoder {
         // Storm / spells cast counts
         CastSpellLastTurnWatcher stormW = game.getState().getWatcher(CastSpellLastTurnWatcher.class);
         if (stormW != null) {
-            addNumericFeature("SpellsCastThisTurn", stormW.getAmountOfSpellsPlayerCastOnCurrentTurn(playerId), parentId);
+            addNumericLeaf("SpellsCastThisTurn", stormW.getAmountOfSpellsPlayerCastOnCurrentTurn(playerId), parentId);
         }
         // Life gained this turn
         PlayerGainedLifeWatcher lifeW = game.getState().getWatcher(PlayerGainedLifeWatcher.class);
         if (lifeW != null) {
-            addNumericFeature("LifeGainedThisTurn", lifeW.getLifeGained(playerId), parentId);
+            addNumericLeaf("LifeGainedThisTurn", lifeW.getLifeGained(playerId), parentId);
         }
         // Life lost this turn
         PlayerLostLifeWatcher lossW = game.getState().getWatcher(PlayerLostLifeWatcher.class);
         if (lossW != null) {
-            addNumericFeature("LifeLostThisTurn", lossW.getLifeLost(playerId), parentId);
+            addNumericLeaf("LifeLostThisTurn", lossW.getLifeLost(playerId), parentId);
         }
         // Tokens created this turn
         CreatedTokenWatcher tokenW = game.getState().getWatcher(CreatedTokenWatcher.class);
         if (tokenW != null) {
-            addNumericFeature("TokensCreatedThisTurn", CreatedTokenWatcher.getPlayerCount(playerId, game), parentId);
+            addNumericLeaf("TokensCreatedThisTurn", CreatedTokenWatcher.getPlayerCount(playerId, game), parentId);
         }
     }
     private void processMicroDecisions(Game game, UUID playerId, UUID parentId) {
@@ -504,48 +530,48 @@ public class StateEncoder {
         Map<UUID, Integer> targetCount = new HashMap<>();
         for(UUID targetID : myPlayer.getPlayerHistory().targetSequence) {
             targetCount.put(targetID, targetCount.getOrDefault(targetID, 0) + 1);
-            processTarget(targetID, game, playerId, parentId, "TARGET@"+targetCount.get(targetID));
+            processTarget(targetID, game, parentId, "TARGET@"+targetCount.get(targetID));
             i++;
         }
         //current choices selected for when it's in the middle selecting multiple choices
         i = 0;
         for(String choice : myPlayer.getPlayerHistory().choiceSequence) {
-            addNumericFeature(choice, i++, parentId);
+            addNumericLeaf(choice, i++, parentId);
         }
         //current choices selected for when it's in the middle selecting multiple choices
         i = 0;
         for(Boolean use : myPlayer.getPlayerHistory().useSequence) {
-            addNumericFeature(use.toString(), i++, parentId);
+            addNumericLeaf(use.toString(), i++, parentId);
         }
         //current choices selected for when it's in the middle selecting multiple choices
         i = 0;
         for(Integer num : myPlayer.getPlayerHistory().numSequence) {
-            addNumericFeature(num.toString(),  i++, parentId);
+            addNumericLeaf(num.toString(),  i++, parentId);
         }
     }
-    private void processPlayer(Game game, UUID decisionPlayerId, UUID parentId) {
-        Player myPlayer = game.getPlayer(parentId);
+    private void processPlayer(Game game, UUID decisionPlayerId, UUID playerId) {
+        Player myPlayer = game.getPlayer(playerId);
 
-        if(myPlayer.isInPayManaMode()) addFeature("InPayManaMode", parentId);
-        if(((PlayerImpl)myPlayer).isActivating) addFeature("Activating", parentId);
+        if(myPlayer.isInPayManaMode()) addLeaf("InPayManaMode", playerId);
+        if(((PlayerImpl)myPlayer).isActivating) addLeaf("Activating", playerId);
 
         //micro decision state
-        processMicroDecisions(game, parentId, parentId);
+        processMicroDecisions(game, playerId, playerId);
 
         //pass ability (for policy net)
-        addNode(FeatureGraph.Node.Type.ABILITY, "PassAbility", PASS_ABILITY_ID, parentId);
+        addNode(FeatureGraph.Node.Type.ABILITY, "PassAbility", PASS_ABILITY_ID);
 
 
 
 
-        if(game.isActivePlayer(parentId)) addFeature("IsActivePlayer", parentId);
-        if(decisionPlayerId.equals(parentId)) addFeature("IsDecisionPlayer", parentId);
-        addNumericFeature("LifeTotal", myPlayer.getLife(), parentId);
-        if(myPlayer.canPlayLand() && game.isActivePlayer(parentId)) addFeature("CanPlayLand", parentId);
+        if(game.isActivePlayer(playerId)) addLeaf("IsActivePlayer", playerId);
+        if(decisionPlayerId.equals(playerId)) addLeaf("IsDecisionPlayer", playerId);
+        addNumericLeaf("LifeTotal", myPlayer.getLife(), playerId);
+        if(myPlayer.canPlayLand() && game.isActivePlayer(playerId)) addLeaf("CanPlayLand", playerId);
 
 
         //library
-        addNumericFeature("LibrarySize", myPlayer.getLibrary().size(), parentId);
+        addNumericLeaf("LibrarySize", myPlayer.getLibrary().size(), playerId);
         //TODO: revealed cards
 
         //attachments
@@ -553,47 +579,40 @@ public class StateEncoder {
         if(attachments != null && !attachments.isEmpty()) {
             for(UUID id : attachments) {
                 if(game.getPermanent(id) != null) {
-                    addNode(FeatureGraph.Node.Type.PERMANENT, game.getPermanent(id).getName(), id, parentId, "attachment");
+                    addNode(FeatureGraph.Node.Type.PERMANENT, game.getPermanent(id).getName(), id);
+                    addEdge(playerId, id, "attachment");
                 }
             }
         }
         //counters
         Counters counters = myPlayer.getCountersAsCopy();
         for (String counterName : counters.keySet()) {
-            addNumericFeature(counterName, counters.get(counterName).getCount(), parentId);
+            addNumericLeaf(counterName, counters.get(counterName).getCount(), playerId);
         }
 
         //mana pool
-        processManaPool(myPlayer.getManaPool(), game, parentId);
+        processManaPool(myPlayer.getManaPool(), game, playerId);
 
         //graveyard
         Graveyard gy = myPlayer.getGraveyard();
-        UUID gyId = stringToUUID(GRAVEYARD_ID + parentId.toString());
-        addNode(FeatureGraph.Node.Type.ZONE, "Graveyard", gyId, parentId);
-        processGraveyard(gy, game, gyId);
+        processGraveyard(gy, game, playerId);
 
         //hand
         Cards hand = myPlayer.getHand();
-        UUID handId = stringToUUID(HAND_ID + parentId.toString());
-        addNode(FeatureGraph.Node.Type.ZONE, "Hand", handId, parentId);
-        addNumericFeature("HandSize", hand.size(), parentId);
-        if(parentId.equals(decisionPlayerId) || perfectInfo) { //keep perspective
-            processHand(hand, game, handId);
+        addNumericLeaf("HandSize", hand.size(), playerId);
+        if(playerId.equals(decisionPlayerId) || perfectInfo) { //keep perspective
+            processHand(hand, game);
         }
 
         //command zone
-        UUID czId = stringToUUID(COMMAND_ZONE_ID + parentId.toString());
-        addNode(FeatureGraph.Node.Type.ZONE, "CommandZone", czId, parentId);
-        processCommandZone(game, parentId, czId);
+        processCommandZone(game, playerId);
 
         //global watchers
-        processWatchers(game, parentId, parentId);
+        processWatchers(game, playerId, playerId);
 
         //battlefield
         Battlefield bf = game.getBattlefield();
-        UUID bfId = stringToUUID(BATTLEFIELD_ID + parentId.toString());
-        addNode(FeatureGraph.Node.Type.ZONE, "Battlefield", bfId, parentId);
-        processBattlefield(bf, game, parentId, bfId);
+        processBattlefield(bf, game, playerId);
 
         //TODO dungeons
     }
@@ -606,62 +625,74 @@ public class StateEncoder {
      * @param decisionsText informative context about the micro decision being made to be hashed as its own feature for the network
      * @param options additional revealed cards for targeting decisions (ie scry)
      * @param decisionSource source object of current decision if available
+     * @param triggeredAbilities if the decision is to order triggered abilities these are the options
+     * @param choice if this is a discrete choice these are the choice options (ie chooseColor, chooseType etc)
      * @return compressed graph representation of game state
      */
-    public synchronized FeatureGraph processState(Game game, UUID decisionPlayerId, ActionEncoder.ActionType decisionType, String decisionsText, Cards options, UUID decisionSource) {
+    public synchronized FeatureGraph processState(Game game, UUID decisionPlayerId, ActionEncoder.ActionType decisionType, String decisionsText, Set<UUID> options, UUID decisionSource, List<TriggeredAbility> triggeredAbilities, Choice choice) {
         featureGraph.clear();
         //globals
         if(game.getPhase() != null) {
-            addFeature(game.getTurnStepType().toString(), GAME_ROOT_ID); //phases
+            addLeaf(game.getTurnStepType().toString(), GAME_ROOT_ID); //phases
         }
         if(game.hasDayNight()) {
             if(game.checkDayNight(true)) {
-                addFeature("DayTime", GAME_ROOT_ID);
+                addLeaf("DayTime", GAME_ROOT_ID);
             }
             if(game.checkDayNight(false)) {
-                addFeature("NightTime", GAME_ROOT_ID);
+                addLeaf("NightTime", GAME_ROOT_ID);
             }
         }
         //turn number
-        addNumericFeature("TurnNumber", game.getTurnNum(), GAME_ROOT_ID);
+        addNumericLeaf("TurnNumber", game.getTurnNum(), GAME_ROOT_ID);
         //decision type
-        addFeature(decisionType.toString(), GAME_ROOT_ID);
+        addLeaf(decisionType.toString(), GAME_ROOT_ID);
         //decision state
-        addFeature(cleanString(decisionsText), GAME_ROOT_ID);
+        addLeaf(cleanString(decisionsText), GAME_ROOT_ID);
         //empty target flag for policy net
-        addNode(FeatureGraph.Node.Type.CARD, "StopChoosing", STOP_CHOOSING, GAME_ROOT_ID);
+        addNode(FeatureGraph.Node.Type.CARD, "StopChoosing", STOP_CHOOSING);
 
 
-        //exiled
-        addNode(FeatureGraph.Node.Type.ZONE, "Exile", EXILE_ID, GAME_ROOT_ID);
-        processExile(game.getExile(), game, EXILE_ID);
 
         //each player
-
-        //PlayerA
-        addNode(FeatureGraph.Node.Type.PLAYER, game.getPlayer(decisionPlayerId).getName(), decisionPlayerId, GAME_ROOT_ID);
-        processPlayer(game, decisionPlayerId, decisionPlayerId);
+        addNode(FeatureGraph.Node.Type.PLAYER, "player", decisionPlayerId);
         UUID opponentId = game.getOpponent(decisionPlayerId).getId();
+        addNode(FeatureGraph.Node.Type.PLAYER, "player", opponentId);
+        //PlayerA
+        processPlayer(game, decisionPlayerId, decisionPlayerId);
         //PlayerB
-        addNode(FeatureGraph.Node.Type.PLAYER, game.getPlayer(opponentId).getName(), opponentId, GAME_ROOT_ID);
         processPlayer(game, decisionPlayerId, opponentId);
 
+        //exiled
+        processExile(game.getExile(), game);
+
+
         //stack
-        addNode(FeatureGraph.Node.Type.ZONE, "Stack", STACK_ID, GAME_ROOT_ID);
-        processStack(game.getStack(), game, decisionPlayerId, STACK_ID);
+        processStack(game.getStack(), game, decisionPlayerId);
 
         //additional options
         if(options != null) {
             for (UUID c : options) {
                 Card card = game.getCard(c);
-                if (addNode(FeatureGraph.Node.Type.CARD, card.getName(), c, GAME_ROOT_ID, "OptionPile")) {
+                if (addNode(FeatureGraph.Node.Type.CARD, card.getName(), c)) {
                     processCard(card, game, c);
                 }
+                addEdge(GAME_ROOT_ID, c, "OptionPile");
+
+            }
+        }
+        if(triggeredAbilities != null) {
+            for (TriggeredAbility ta: triggeredAbilities) {
+                addNode(Node.Type.ABILITY, cleanString(ta.toString()), ta.getId());
+                processTriggeredAbility(ta, game, ta.getId());
+                addEdge(ta.getId(), ta.getSourceId(), "source");
+                addEdge(GAME_ROOT_ID, ta.getId(), "TriggerOrderOptionPile");
             }
         }
         if(decisionSource != null && game.getCard(decisionSource) != null) {
             Card card = game.getCard(decisionSource);
-            addNode(FeatureGraph.Node.Type.CARD, card.getName(), card.getId(), GAME_ROOT_ID, "DecisionSource");
+            addNode(FeatureGraph.Node.Type.CARD, card.getName(), card.getId());
+            addEdge(GAME_ROOT_ID, card.getId(), "DecisionSource");
         }
 
 
@@ -670,10 +701,10 @@ public class StateEncoder {
 
     }
     public synchronized FeatureGraph processState(Game game, UUID decisionPlayerId, ActionEncoder.ActionType decisionType, String decisionsText) {
-        return processState(game, decisionPlayerId, decisionType, decisionsText, null, null);
+        return processState(game, decisionPlayerId, decisionType, decisionsText, null, null, null, null);
     }
     public synchronized FeatureGraph processState(Game game, UUID actingPlayerID) {
-        return processState(game, actingPlayerID, ActionEncoder.ActionType.PRIORITY,"priority", null, null);
+        return processState(game, actingPlayerID, ActionEncoder.ActionType.PRIORITY,"priority", null, null, null, null);
     }
 
     public void addLabeledState(FeatureGraph state, Map<UUID, Integer> actionMap, double score, ActionEncoder.ActionType actionType, boolean isPlayer, Game game, UUID playerId) {
@@ -682,57 +713,56 @@ public class StateEncoder {
     }
     //private String featureName;
     public static boolean useFeatureMap = false;
-    public boolean addNode(FeatureGraph.Node.Type type, String name, UUID id, UUID parentId) {
-        return addNode(type, name, id, parentId, "NONE");
-    }
-    public boolean addNode(FeatureGraph.Node.Type type, String name, UUID id, UUID parentId, String edge) {
-        //name becomes attribute of base-type.
-        if(!addFeature(type.name(), id, parentId, edge)) {
+
+    public boolean addNode(FeatureGraph.Node.Type type, String name,  UUID id) {
+        if(featureGraph.containsKey(id)) {
             return false;
         }
-        addFeature(name, id, "name");
+        int hash = indexFor(hash64(type.name()));
+        FeatureGraph.Node newNode = new FeatureGraph.Node(type.name(), hash);
+        featureGraph.put(id, newNode);
+        addLeaf(name, id, "name");
         return true;
     }
-    public void addFeature(String name, UUID parentId) {
-        if(name == null) {
-            name = "Null";
+    public void addEdge(UUID parentId, UUID childId, String edge) {
+        if(!featureGraph.containsKey(parentId)) {
+            logger.error("missing parent for addEdge");
         }
-        addFeature(name, stringToUUID(name), parentId, "NONE");
+        if(!featureGraph.containsKey(childId)) {
+            logger.error("missing child for addEdge");
+        }
+        featureGraph.get(parentId).children.put(childId, edge);
     }
-    public void addFeature(String name, UUID parentId, String edge) {
+    public void addLeaf(String name, UUID parentId) {
         if(name == null) {
             name = "Null";
         }
-        addFeature(name, stringToUUID(name), parentId, edge);
+        addLeaf(name, parentId, "NONE");
     }
-    public boolean addFeature(String name, UUID id, UUID parentId, String  edge) {
+    public void addLeaf(String name, UUID parentId, String edge) {
         if(name == null) {
             name = "Null";
         }
-        boolean result = false;
+        UUID id = stringToUUID(name);
         int hash = indexFor(hash64(name));
         if(!featureGraph.containsKey(id)) {
             FeatureGraph.Node newNode = new FeatureGraph.Node(name, hash);
             featureGraph.put(id, newNode);
-            result = true;
         }
         if(parentId != null) {
             Node parent = featureGraph.get(parentId);
             if(parent != null) {
                 parent.children.put(id, edge);
-            } else {
-                logger.error("missing parent reference for " + name);
             }
         }
         if(useFeatureMap) {
             featureMap.addFeature(name, hash);
         }
-        return result;
     }
-    public void addNumericFeature(String name, int num, UUID parentId) {
-        addNumericFeature(name, num, parentId, "NONE");
+    public void addNumericLeaf(String name, int num, UUID parentId) {
+        addNumericLeaf(name, num, parentId, "NONE");
     }
-    public void addNumericFeature(String name, int num, UUID parentId, String edge) {
+    public void addNumericLeaf(String name, int num, UUID parentId, String edge) {
         if(name == null) {
             name = "Null";
         }
