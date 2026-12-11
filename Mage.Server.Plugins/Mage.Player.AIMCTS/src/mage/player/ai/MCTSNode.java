@@ -11,6 +11,7 @@ import mage.game.GameImpl;
 import mage.game.GameState;
 import mage.player.ai.encoder.ActionEncoder;
 import mage.player.ai.encoder.FeatureGraph;
+import mage.player.ai.encoder.StateEncoder;
 import mage.players.Player;
 import mage.players.PlayerScript;
 import mage.util.RandomUtil;
@@ -230,9 +231,9 @@ public class MCTSNode {
         } else if(actionType == ActionEncoder.ActionType.CHOOSE_USE) {
             id = useAction ? FeatureGraph.USE_TRUE_ID : FeatureGraph.USE_FALSE_ID;
         } else if (actionType == ActionEncoder.ActionType.MAKE_CHOICE) {
-            id = UUID.fromString(choiceAction);
+            id = StateEncoder.stringToUUID(choiceAction);
         } else if(actionType == ActionEncoder.ActionType.CHOOSE_NUM) {
-            id = UUID.fromString("amount@"+amountAction);
+            id = StateEncoder.stringToUUID("amount@"+amountAction);
         }
         return id;
     }

@@ -684,14 +684,14 @@ public class StateEncoder {
         if(choice != null) {
             if(!choice.getKeyChoices().isEmpty()) {
                 for (String option : choice.getKeyChoices().keySet()) {
-                    UUID id = stringToUUID(option);
+                    UUID id = stringToUUID(option+"Choice");
                     addNode(Node.Type.ABILITY, option+"Name", id);
                     addLeaf("KeyChoice", id);
                     addEdge(GAME_ROOT_ID, id, "KeyChoicePile");
                 }
             } else {
                 for (String option : choice.getChoices()) {
-                    UUID id = stringToUUID(option);
+                    UUID id = stringToUUID(option+"Choice");
                     addNode(Node.Type.ABILITY, option+"Name", id);
                     addLeaf("Choice", id);
                     addEdge(GAME_ROOT_ID, id, "ChoicePile");
