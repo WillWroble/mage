@@ -682,18 +682,27 @@ public class StateEncoder {
             }
         }
         if(choice != null) {
-            for (String option : choice.getChoices()) {
-                UUID id = stringToUUID(option);
-                addNode(Node.Type.CARD, option, id);
-                addLeaf("Choice", id);
-                addEdge(GAME_ROOT_ID, id, "ChoicePile");
+            if(!choice.getKeyChoices().isEmpty()) {
+                for (String option : choice.getKeyChoices().keySet()) {
+                    UUID id = stringToUUID(option);
+                    addNode(Node.Type.ABILITY, option+"Name", id);
+                    addLeaf("KeyChoice", id);
+                    addEdge(GAME_ROOT_ID, id, "KeyChoicePile");
+                }
+            } else {
+                for (String option : choice.getChoices()) {
+                    UUID id = stringToUUID(option);
+                    addNode(Node.Type.ABILITY, option+"Name", id);
+                    addLeaf("Choice", id);
+                    addEdge(GAME_ROOT_ID, id, "ChoicePile");
+                }
             }
         }
         if(range != -1) {
             for (int i = 0; i < range; i++) {
                 String name = "Amount@"+i;
                 UUID id = stringToUUID(name);
-                addNode(Node.Type.ABILITY, name, id);
+                addNode(Node.Type.ABILITY, name+"Name", id);
                 addLeaf("AmountChoice", id);
                 addEdge(GAME_ROOT_ID, id, "AmountPile");
             }
