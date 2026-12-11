@@ -231,9 +231,9 @@ public class MCTSNode {
         } else if(actionType == ActionEncoder.ActionType.CHOOSE_USE) {
             id = useAction ? FeatureGraph.USE_TRUE_ID : FeatureGraph.USE_FALSE_ID;
         } else if (actionType == ActionEncoder.ActionType.MAKE_CHOICE) {
-            id = StateEncoder.stringToUUID(choiceAction);
+            id = StateEncoder.stringToUUID(choiceAction+"Choice");
         } else if(actionType == ActionEncoder.ActionType.CHOOSE_NUM) {
-            id = StateEncoder.stringToUUID("amount@"+amountAction);
+            id = StateEncoder.stringToUUID("Amount@"+amountAction);
         }
         return id;
     }
