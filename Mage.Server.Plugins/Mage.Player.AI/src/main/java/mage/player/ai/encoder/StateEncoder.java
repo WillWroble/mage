@@ -629,7 +629,7 @@ public class StateEncoder {
      * @param choice if this is a discrete choice these are the choice options (ie chooseColor, chooseType etc)
      * @return compressed graph representation of game state
      */
-    public synchronized FeatureGraph processState(Game game, UUID decisionPlayerId, ActionEncoder.ActionType decisionType, String decisionsText, Set<UUID> options, UUID decisionSource, List<TriggeredAbility> triggeredAbilities, Choice choice) {
+    public synchronized FeatureGraph processState(Game game, UUID decisionPlayerId, ActionEncoder.ActionType decisionType, String decisionsText, Set<UUID> options, UUID decisionSource, List<TriggeredAbility> triggeredAbilities, Choice choice, int range) {
         featureGraph.clear();
         //globals
         if(game.getPhase() != null) {
@@ -681,6 +681,23 @@ public class StateEncoder {
 
             }
         }
+        if(choice != null) {
+            for (String option : choice.getChoices()) {
+                UUID id = stringToUUID(option);
+                addNode(Node.Type.CARD, option, id);
+                addLeaf("Choice", id);
+                addEdge(GAME_ROOT_ID, id, "ChoicePile");
+            }
+        }
+        if(range != -1) {
+            for (int i = 0; i < range; i++) {
+                String name = "Amount@"+i;
+                UUID id = stringToUUID(name);
+                addNode(Node.Type.ABILITY, name, id);
+                addLeaf("AmountChoice", id);
+                addEdge(GAME_ROOT_ID, id, "AmountPile");
+            }
+        }
         if(triggeredAbilities != null) {
             for (TriggeredAbility ta: triggeredAbilities) {
                 addNode(Node.Type.ABILITY, cleanString(ta.toString()), ta.getId());
@@ -699,14 +716,15 @@ public class StateEncoder {
 
 
 
+
         return new FeatureGraph(featureGraph);
 
     }
     public synchronized FeatureGraph processState(Game game, UUID decisionPlayerId, ActionEncoder.ActionType decisionType, String decisionsText) {
-        return processState(game, decisionPlayerId, decisionType, decisionsText, null, null, null, null);
+        return processState(game, decisionPlayerId, decisionType, decisionsText, null, null, null, null, -1);
     }
     public synchronized FeatureGraph processState(Game game, UUID actingPlayerID) {
-        return processState(game, actingPlayerID, ActionEncoder.ActionType.PRIORITY,"priority", null, null, null, null);
+        return processState(game, actingPlayerID, ActionEncoder.ActionType.PRIORITY,"priority", null, null, null, null, -1);
     }
 
     public void addLabeledState(FeatureGraph state, Map<UUID, Integer> actionMap, double score, ActionEncoder.ActionType actionType, boolean isPlayer, Game game, UUID playerId) {

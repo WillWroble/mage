@@ -514,7 +514,7 @@ public class MCTSNode {
         }
     }
     public synchronized void setPriors() {
-        if (policy != null && actionType != ActionEncoder.ActionType.MAKE_CHOICE && actionType != ActionEncoder.ActionType.CHOOSE_NUM) {
+        if (policy != null) {
 
             double priorTemperature = basePlayer.priorTemp; // This controls 'spikiness' of prior distribution; higher means less spiky
 

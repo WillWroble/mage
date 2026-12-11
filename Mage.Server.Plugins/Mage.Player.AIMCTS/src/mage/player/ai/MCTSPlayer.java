@@ -108,12 +108,12 @@ public class MCTSPlayer extends ComputerPlayer {
         return drawCards(num, source, game, null);
     }
     private void freezeState(Game game) {
-        freezeState(game, null, null, null, null);
+        freezeState(game, null, null, null, null, -1);
     }
-    private void freezeState(Game game, Cards options, UUID decisionSource, List<TriggeredAbility> triggeredAbilities, Choice choice) {
+    private void freezeState(Game game, Cards options, UUID decisionSource, List<TriggeredAbility> triggeredAbilities, Choice choice, int range) {
         game.pause();
         lastToAct = true;
-        featureGraph = encoder.processState(game, playerId, actionType, decisionText, options, decisionSource, triggeredAbilities, choice);
+        featureGraph = encoder.processState(game, playerId, actionType, decisionText, options, decisionSource, triggeredAbilities, choice,range);
     }
 
     @Override
@@ -242,7 +242,7 @@ public class MCTSPlayer extends ComputerPlayer {
         sb.append(":Choose a target:").append(target.getTargetName());
         decisionText = sb.toString();
         actionType = ActionEncoder.ActionType.CHOOSE_TARGET;
-        freezeState(game, fromCards, source == null ? null : source.getSourceId(), null, null);
+        freezeState(game, fromCards, source == null ? null : source.getSourceId(), null, null,-1);
         return makeChoiceFallback(outcome, target, source, game, fromCards);//continue with default target until able to pause
     }
     @Override
@@ -274,7 +274,7 @@ public class MCTSPlayer extends ComputerPlayer {
         sb.append(":put trigger on top of stack:");
         decisionText = sb.toString();
         actionType = ActionEncoder.ActionType.CHOOSE_TARGET;
-        freezeState(game, null, null, abilities, null);
+        freezeState(game, null, null, abilities, null, -1);
         return super.chooseTriggeredAbility(abilities, game);
 
     }
@@ -312,7 +312,7 @@ public class MCTSPlayer extends ComputerPlayer {
         }
         decisionText = choice.getMessage();
         actionType = ActionEncoder.ActionType.MAKE_CHOICE;
-        freezeState(game);
+        freezeState(game, null, null, null, choice, -1);
         return chooseFallback(outcome, choice, game);
     }
     @Override
@@ -332,7 +332,7 @@ public class MCTSPlayer extends ComputerPlayer {
         }
         decisionText = message;
         actionType = ActionEncoder.ActionType.CHOOSE_USE;
-        freezeState(game, null, source == null ? null : source.getSourceId(), null, null);
+        freezeState(game, null, source == null ? null : source.getSourceId(), null, null,-1);
         return false;
     }
     @Override
@@ -362,7 +362,7 @@ public class MCTSPlayer extends ComputerPlayer {
         }
         decisionText = "choose num for " + source.toString();
         actionType = ActionEncoder.ActionType.CHOOSE_NUM;
-        freezeState(game);
+        freezeState(game,null,null,null,null,numOptionsSize);
         return min;
     }
     @Override

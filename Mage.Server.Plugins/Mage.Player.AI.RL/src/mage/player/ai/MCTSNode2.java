@@ -59,6 +59,8 @@ public class MCTSNode2 extends MCTSNode {
                         // This runs on the HTTP executor thread when inference completes
                         switch (actionType) {
                             case PRIORITY:
+                            case CHOOSE_NUM:
+                            case MAKE_CHOICE:
                                 if(basePlayer.noPolicyPriority) break;
                                 if (targetPlayer.equals(playerId) || !basePlayer.noPolicyOpponent) {
                                     policy = out.policyPriority;
