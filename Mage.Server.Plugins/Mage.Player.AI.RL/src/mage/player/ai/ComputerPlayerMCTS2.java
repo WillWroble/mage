@@ -146,9 +146,6 @@ public class ComputerPlayerMCTS2 extends ComputerPlayerMCTS {
 
         double totalThinkTimeThisMove = 0;
 
-        // Apply dirichlet noise once at the start of the search for this turn
-        root.randomizeNoiseSeed();
-
         long startTime = System.nanoTime();
         long endTime = (long) (startTime + (searchTimeout * 1_000_000_000L));
         long maxEndTime = startTime + 300_000_000_000L;
@@ -297,6 +294,8 @@ public class ComputerPlayerMCTS2 extends ComputerPlayerMCTS {
         MCTSNode2 newRoot = new MCTSNode2(this, sim, actionType, prefixScript, opponentPrefixScript);
 
         //do first expansion automatically
+        // Apply dirichlet noise once at the start of the search for this turn
+        if(dirichletNoiseEps > 0) root.randomizeNoiseSeed();
         newRoot.validateState();
         newRoot.expand();
         newRoot.evaluate();
