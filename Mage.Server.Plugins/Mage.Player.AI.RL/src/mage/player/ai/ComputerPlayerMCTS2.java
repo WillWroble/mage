@@ -295,7 +295,7 @@ public class ComputerPlayerMCTS2 extends ComputerPlayerMCTS {
 
         //do first expansion automatically
         // Apply dirichlet noise once at the start of the search for this turn
-        if(dirichletNoiseEps > 0) root.randomizeNoiseSeed();
+        if(dirichletNoiseEps > 0) newRoot.randomizeNoiseSeed();
         newRoot.validateState();
         newRoot.expand();
         newRoot.evaluate();
