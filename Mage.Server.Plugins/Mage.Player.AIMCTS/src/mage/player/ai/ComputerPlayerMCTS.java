@@ -6,24 +6,14 @@ import mage.abilities.common.PassAbility;
 import mage.abilities.costs.mana.ManaCost;
 import mage.cards.Card;
 import mage.cards.Cards;
-import mage.cards.CardsImpl;
 import mage.choices.Choice;
-import mage.choices.ChoiceImpl;
 import mage.constants.*;
 import mage.game.Game;
 import mage.player.ai.config.MCTSDefaults;
 import mage.player.ai.encoder.ActionEncoder;
 import mage.player.ai.encoder.StateEncoder;
-import mage.players.OrderTriggersAbility;
 import mage.players.Player;
 import mage.target.Target;
-import mage.target.TargetCard;
-import mage.target.TargetImpl;
-import mage.target.TargetObject;
-import mage.target.common.TargetActivatedAbility;
-import mage.target.common.TargetActivatedOrTriggeredAbility;
-import mage.target.common.TargetAnyTarget;
-import mage.target.targetpointer.TargetPointerImpl;
 import org.apache.log4j.Logger;
 
 import java.util.*;
@@ -47,7 +37,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
     public transient StateEncoder stateEncoder = null;
 
     //these flags should be set through fields in ParallelDataGenerator.java
-    public boolean noNoise = MCTSDefaults.CURRENT.noNoise;
+    public boolean noSample = MCTSDefaults.CURRENT.noSample;
     public boolean noPolicyPriority = MCTSDefaults.CURRENT.noPolicyPriority;
     public boolean noPolicyTarget = MCTSDefaults.CURRENT.noPolicyTarget;
     public boolean noPolicyUse = MCTSDefaults.CURRENT.noPolicyUse;
@@ -92,7 +82,7 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
         super(player);
         this.searchTimeout = player.searchTimeout;
         this.searchBudget = player.searchBudget;
-        this.noNoise = player.noNoise;
+        this.noSample = player.noSample;
         this.noPolicyPriority = player.noPolicyPriority;
         this.noPolicyTarget = player.noPolicyTarget;
         this.noPolicyUse = player.noPolicyUse;

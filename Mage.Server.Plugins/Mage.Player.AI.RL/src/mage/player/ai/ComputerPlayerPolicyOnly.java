@@ -15,7 +15,6 @@ import mage.player.ai.encoder.ActionEncoder;
 import mage.player.ai.encoder.FeatureGraph;
 import mage.players.PlayerScript;
 import mage.target.Target;
-import mage.util.RandomUtil;
 import org.apache.commons.math3.distribution.GammaDistribution;
 import org.apache.commons.math3.random.JDKRandomGenerator;
 import org.slf4j.Logger;
@@ -70,7 +69,7 @@ public class ComputerPlayerPolicyOnly extends ComputerPlayerMCTS2 {
                 maxLogit = policy.get(id);
             }
         }
-        if(noNoise) {
+        if(noSample) {
             return maxAction;
         }
 
@@ -86,7 +85,7 @@ public class ComputerPlayerPolicyOnly extends ComputerPlayerMCTS2 {
             double norm = normalizedPolicy.get(id)/sumExp;
             normalizedPolicy.put(id, norm);
         }
-        if (!noNoise) {
+        if (!noSample) {
             long seed = ThreadLocalRandom.current().nextLong();
             double alpha = ComputerPlayerMCTS.DIRICHLET_NOISE_ALPHA;
             double eps = dirichletNoiseEps;

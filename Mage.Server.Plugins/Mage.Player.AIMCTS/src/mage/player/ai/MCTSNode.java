@@ -642,7 +642,7 @@ public class MCTSNode {
         double temperature = basePlayer.selectionTemperature;
 
         //normal selection
-        if (dirichletSeed==0 || temperature < 0.01) {
+        if (basePlayer.noSample || temperature < 0.01) {
             MCTSNode best = null;
             double bestCount = 0;
             for (MCTSNode node : children) {

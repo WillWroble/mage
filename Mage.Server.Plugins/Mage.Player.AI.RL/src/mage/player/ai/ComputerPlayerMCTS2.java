@@ -3,7 +3,6 @@ package mage.player.ai;
 
 import mage.abilities.Ability;
 import mage.abilities.ActivatedAbility;
-import mage.abilities.common.PassAbility;
 import mage.cards.Card;
 import mage.cards.decks.Deck;
 import mage.constants.PhaseStep;
@@ -16,7 +15,6 @@ import mage.player.ai.score.GameStateEvaluator2;
 import mage.players.Player;
 import mage.players.PlayerScript;
 import mage.util.RandomUtil;
-import mage.util.RateLimitedLogger;
 import org.apache.log4j.Logger;
 
 import java.util.*;
@@ -149,7 +147,7 @@ public class ComputerPlayerMCTS2 extends ComputerPlayerMCTS {
         double totalThinkTimeThisMove = 0;
 
         // Apply dirichlet noise once at the start of the search for this turn
-        if(!noNoise) root.randomizeNoiseSeed();
+        root.randomizeNoiseSeed();
 
         long startTime = System.nanoTime();
         long endTime = (long) (startTime + (searchTimeout * 1_000_000_000L));
@@ -302,6 +300,7 @@ public class ComputerPlayerMCTS2 extends ComputerPlayerMCTS {
         newRoot.validateState();
         newRoot.expand();
         newRoot.evaluate();
+        newRoot.awaitEvaluation();
 
         if(!prefixScript.isEmpty() || !opponentPrefixScript.isEmpty() ) {
             logger.info("prefix at root: " + prefixScript);

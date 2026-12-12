@@ -385,9 +385,9 @@ public class ParallelDataGenerator {
                 mcts2.noPolicyTarget = !Config.INSTANCE.playerA.priors.target;
                 mcts2.noPolicyUse = !Config.INSTANCE.playerA.priors.binary;
                 mcts2.noPolicyOpponent = !Config.INSTANCE.playerA.priors.opponent;
-                mcts2.noNoise = !Config.INSTANCE.playerA.noise.enabled;
-                mcts2.dirichletNoiseEps = Config.INSTANCE.playerA.noise.dirichletNoise;
-                mcts2.selectionTemperature = Config.INSTANCE.playerA.noise.selectionTemperature;
+                mcts2.noSample = !Config.INSTANCE.playerA.sample.enabled;
+                mcts2.dirichletNoiseEps = Config.INSTANCE.playerA.sample.dirichletNoise;
+                mcts2.selectionTemperature = Config.INSTANCE.playerA.sample.selectionTemperature;
                 mcts2.allowMulligans = Config.INSTANCE.playerA.gameplay.mulligans;
                 mcts2.searchBudget = Config.INSTANCE.playerA.mcts.searchBudget;
                 mcts2.searchTimeout = (double) Config.INSTANCE.playerA.mcts.timeoutMs /1000;
@@ -406,9 +406,9 @@ public class ParallelDataGenerator {
                 mcts2.noPolicyTarget = !Config.INSTANCE.playerB.priors.target;
                 mcts2.noPolicyUse = !Config.INSTANCE.playerB.priors.binary;
                 mcts2.noPolicyOpponent = !Config.INSTANCE.playerB.priors.opponent;
-                mcts2.noNoise = !Config.INSTANCE.playerB.noise.enabled;
-                mcts2.dirichletNoiseEps = Config.INSTANCE.playerB.noise.dirichletNoise;
-                mcts2.selectionTemperature = Config.INSTANCE.playerB.noise.selectionTemperature;
+                mcts2.noSample = !Config.INSTANCE.playerB.sample.enabled;
+                mcts2.dirichletNoiseEps = Config.INSTANCE.playerB.sample.dirichletNoise;
+                mcts2.selectionTemperature = Config.INSTANCE.playerB.sample.selectionTemperature;
                 mcts2.allowMulligans = Config.INSTANCE.playerB.gameplay.mulligans;
                 mcts2.searchBudget = Config.INSTANCE.playerB.mcts.searchBudget;
                 mcts2.searchTimeout = (double) Config.INSTANCE.playerB.mcts.timeoutMs /1000;

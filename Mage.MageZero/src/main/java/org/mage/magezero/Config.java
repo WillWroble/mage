@@ -56,7 +56,7 @@ public class Config {
         public String type;
         public String outputFile;
         public final PriorsConfig priors;
-        public final NoiseConfig noise;
+        public final NoiseConfig sample;
         public final MctsConfig mcts;
         public final GameplayConfig gameplay;
         public final HiddenInfoConfig hiddenInfo;
@@ -67,7 +67,7 @@ public class Config {
             this.type = (String) raw.getOrDefault("type", "mcts");
             this.outputFile = (String) raw.getOrDefault("output_file", "");
             this.priors = new PriorsConfig((Map<String, Object>) raw.getOrDefault("priors", Collections.emptyMap()));
-            this.noise = new NoiseConfig((Map<String, Object>) raw.getOrDefault("noise", Collections.emptyMap()));
+            this.sample = new NoiseConfig((Map<String, Object>) raw.getOrDefault("sample", Collections.emptyMap()));
             this.mcts = new MctsConfig((Map<String, Object>) raw.getOrDefault("mcts", Collections.emptyMap()));
             this.gameplay = new GameplayConfig((Map<String, Object>) raw.getOrDefault("gameplay", Collections.emptyMap()));
             this.hiddenInfo = new HiddenInfoConfig((Map<String, Object>) raw.getOrDefault("hiddenInfo", Collections.emptyMap()));

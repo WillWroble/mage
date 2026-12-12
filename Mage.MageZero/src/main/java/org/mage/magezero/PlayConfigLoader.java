@@ -18,7 +18,7 @@ public class PlayConfigLoader {
         d.noPolicyTarget    = !p.priors.target;
         d.noPolicyUse       = !p.priors.binary;
         d.noPolicyOpponent  = !p.priors.opponent;
-        d.noNoise           = !p.noise.enabled;
+        d.noSample = !p.sample.enabled;
         return d;
     }
 }

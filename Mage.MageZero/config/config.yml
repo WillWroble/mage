@@ -15,7 +15,7 @@ player_a:
     prior_temperature: 1.5
 
   noise:
-    enabled: false
+    sample: true
     dirichlet_noise: 0.15 #does nothing
     selection_temperature: 2 #does nothing
 
@@ -51,9 +51,9 @@ player_b:
     prior_temperature: 1.0
 
   noise:
-    enabled: false
-    dirichlet_noise: 0.15 #does nothing
-    selection_temperature: 2 #does nothing
+    sample: false
+    dirichlet_noise: 0.15
+    selection_temperature: 2
 
   mcts:
     search_budget: 300
