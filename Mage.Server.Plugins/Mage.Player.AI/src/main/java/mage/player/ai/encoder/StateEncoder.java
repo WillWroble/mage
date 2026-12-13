@@ -680,13 +680,15 @@ public class StateEncoder {
         if(options != null) {
             for (UUID c : options) {
                 Card card = game.getCard(c);
-                if (addNode(FeatureGraph.Node.Type.CARD, card.getName(), c)) {
+                if (card != null && addNode(FeatureGraph.Node.Type.CARD, card.getName(), c)) {
                     processCard(card, game, c);
                 }
-                if(decisionSource != null && game.getCard(decisionSource) != null) {
-                    addEdge(c, decisionSource, "CandidateChoice");
-                } else {
-                    addEdge(c, GAME_ROOT_ID, "CandidateChoice");
+                if(featureGraph.containsKey(c)) {
+                    if (decisionSource != null && game.getCard(decisionSource) != null) {
+                        addEdge(c, decisionSource, "CandidateChoice");
+                    } else {
+                        addEdge(c, GAME_ROOT_ID, "CandidateChoice");
+                    }
                 }
             }
         }
