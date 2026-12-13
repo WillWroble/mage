@@ -67,6 +67,7 @@ public class StateEncoder {
 
     private static final int  TABLE_SIZE        = Integer.MAX_VALUE;                // hash bins
     private static final long GLOBAL_SEED       = 0x9E3779B185EBCA87L;      // fixed reproducible seed
+    private static final String BLOCKING_MESSAGE = "choose which creature to block for {this}:Choose a target:attacking creature";
 
 
 
@@ -270,9 +271,8 @@ public class StateEncoder {
                 for(UUID blockerId : game.getCombat().findGroup(p.getId()).getBlockers()) {
                     Permanent blocker  = game.getPermanent(blockerId);
                     addNode(FeatureGraph.Node.Type.PERMANENT, blocker.getName(), blocker.getId());
-                    addEdge(parentId, blocker.getId(), "blocker");
+                    addEdge(blocker.getId(), parentId, "blocked");
                 }
-
             }
             addNumericLeaf("Damage", p.getDamage(), parentId);
             addNumericLeaf("Power", p.getPower().getValue(), parentId);
@@ -670,6 +670,12 @@ public class StateEncoder {
         //stack
         processStack(game.getStack(), game, decisionPlayerId);
 
+        if(decisionSource != null && game.getCard(decisionSource) != null) {
+            Card card = game.getCard(decisionSource);
+            addNode(FeatureGraph.Node.Type.CARD, card.getName(), card.getId());
+            addEdge(GAME_ROOT_ID, card.getId(), "DecisionSource");
+        }
+
         //additional options
         if(options != null) {
             for (UUID c : options) {
@@ -677,8 +683,11 @@ public class StateEncoder {
                 if (addNode(FeatureGraph.Node.Type.CARD, card.getName(), c)) {
                     processCard(card, game, c);
                 }
-                addEdge(GAME_ROOT_ID, c, "OptionPile");
-
+                if(decisionSource != null && game.getCard(decisionSource) != null) {
+                    addEdge(c, decisionSource, "CandidateChoice");
+                } else {
+                    addEdge(c, GAME_ROOT_ID, "CandidateChoice");
+                }
             }
         }
         if(choice != null) {
@@ -717,13 +726,6 @@ public class StateEncoder {
                 addEdge(GAME_ROOT_ID, ta.getId(), "TriggerOrderOptionPile");
             }
         }
-        if(decisionSource != null && game.getCard(decisionSource) != null) {
-            Card card = game.getCard(decisionSource);
-            addNode(FeatureGraph.Node.Type.CARD, card.getName(), card.getId());
-            addEdge(GAME_ROOT_ID, card.getId(), "DecisionSource");
-        }
-
-
 
 
         return new FeatureGraph(featureGraph);
