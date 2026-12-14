@@ -760,9 +760,11 @@ public class StateEncoder {
     public void addEdge(UUID parentId, UUID childId, String edge) {
         if(!featureGraph.containsKey(parentId)) {
             logger.error("missing parent for addEdge");
+            return;
         }
         if(!featureGraph.containsKey(childId)) {
             logger.error("missing child for addEdge");
+            return;
         }
         featureGraph.get(parentId).children.put(childId, edge);
     }
