@@ -110,7 +110,7 @@ public class MCTSPlayer extends ComputerPlayer {
     private void freezeState(Game game) {
         freezeState(game, null, null, null, null, -1);
     }
-    private void freezeState(Game game, Set<UUID> options, UUID decisionSource, List<TriggeredAbility> triggeredAbilities, Choice choice, int range) {
+    private void freezeState(Game game, Cards options, UUID decisionSource, List<TriggeredAbility> triggeredAbilities, Choice choice, int range) {
         game.pause();
         lastToAct = true;
         featureGraph = encoder.processState(game, playerId, actionType, decisionText, options, decisionSource, triggeredAbilities, choice,range);
@@ -242,7 +242,7 @@ public class MCTSPlayer extends ComputerPlayer {
         sb.append(":Choose a target:").append(target.getTargetName());
         decisionText = sb.toString();
         actionType = ActionEncoder.ActionType.CHOOSE_TARGET;
-        freezeState(game, fromCards == null ? possible : fromCards, source == null ? null : source.getSourceId(), null, null,-1);
+        freezeState(game, fromCards, source == null ? null : source.getSourceId(), null, null,-1);
         return makeChoiceFallback(outcome, target, source, game, fromCards);//continue with default target until able to pause
     }
     @Override
