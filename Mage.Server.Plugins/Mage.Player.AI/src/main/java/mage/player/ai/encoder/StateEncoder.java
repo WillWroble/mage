@@ -651,6 +651,7 @@ public class StateEncoder {
         addLeaf(cleanString(decisionsText), GAME_ROOT_ID);
         //empty target flag for policy net
         addNode(FeatureGraph.Node.Type.CARD, "StopChoosing", STOP_CHOOSING);
+        addEdge(STOP_CHOOSING, decisionPlayerId, "owner");
 
 
 
@@ -720,7 +721,7 @@ public class StateEncoder {
         if(decisionSource != null && game.getCard(decisionSource) != null) {
             Card card = game.getCard(decisionSource);
             addNode(FeatureGraph.Node.Type.CARD, card.getName(), card.getId());
-            addEdge(GAME_ROOT_ID, card.getId(), "DecisionSource");
+            addEdge(card.getId(), GAME_ROOT_ID, "DecisionSource");
         }
 
 
@@ -756,9 +757,11 @@ public class StateEncoder {
     public void addEdge(UUID parentId, UUID childId, String edge) {
         if(!featureGraph.containsKey(parentId)) {
             logger.error("missing parent for addEdge");
+            return;
         }
         if(!featureGraph.containsKey(childId)) {
             logger.error("missing child for addEdge");
+            return;
         }
         featureGraph.get(parentId).children.put(childId, edge);
     }
