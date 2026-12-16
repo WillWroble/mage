@@ -651,7 +651,6 @@ public class StateEncoder {
         addLeaf(cleanString(decisionsText), GAME_ROOT_ID);
         //empty target flag for policy net
         addNode(FeatureGraph.Node.Type.CARD, "StopChoosing", STOP_CHOOSING);
-        addEdge(STOP_CHOOSING, decisionPlayerId, "owner");
 
 
 
@@ -663,6 +662,8 @@ public class StateEncoder {
         processPlayer(game, decisionPlayerId, decisionPlayerId);
         //PlayerB
         processPlayer(game, decisionPlayerId, opponentId);
+
+        addEdge(STOP_CHOOSING, decisionPlayerId, "owner");
 
         //exiled
         processExile(game.getExile(), game);
